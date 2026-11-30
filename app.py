@@ -370,7 +370,9 @@ def vessels_payload(years, public=False):
 @app.route("/dashboard")
 def dashboard():
     # หน้านี้ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์ (ดู dashboard.html)
-    return render_template("dashboard.html", home_href=url_for("index"))
+    return render_template("dashboard.html",
+                           home_href=url_for("index"),
+                           staff_href=url_for("staff"))
 
 
 @app.route("/vessels.json")

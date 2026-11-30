@@ -245,7 +245,8 @@ def write_extras(years):
         if r.status_code != 200:
             raise SampleDataRefused(f"หน้า dashboard ตอบ HTTP {r.status_code} — ยกเลิกทั้งชุด")
         dash = r.get_data(as_text=True).replace('"/static/', '"static/')
-        # ในเว็บ static หน้าแรกคือไฟล์ index.html ไม่ใช่ route "/"
+        # ในเว็บ static เป็นไฟล์ ไม่ใช่ route
+        dash = dash.replace('href="/staff"', 'href="staff.html"')
         dash = dash.replace('href="/"', 'href="index.html"')
         (DIST / "dashboard.html").write_text(dash, encoding="utf-8")
     print("  dashboard.html: สร้างแล้ว")
