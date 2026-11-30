@@ -21,6 +21,31 @@
     flex-wrap: wrap;
   }
   header.topbar h1 { font-size: 1.15rem; font-weight: 600; }
+
+  /* ── ประตูรหัสผ่าน (เฉพาะหน้า Calendar for Staff) ── */
+  #gate {
+    position: fixed; inset: 0; z-index: 50; background: var(--navy);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #gate .box {
+    background: #fff; border-radius: 12px; padding: 30px 28px;
+    width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+  }
+  #gate h1 { font-size: 1.1rem; color: var(--navy); margin-bottom: 4px; }
+  #gate p.sub { font-size: .82rem; color: #777; margin-bottom: 18px; line-height: 1.5; }
+  #gate input {
+    width: 100%; padding: 11px 13px; font-size: 1rem; margin-bottom: 12px;
+    border: 1px solid #ccc; border-radius: 6px;
+  }
+  #gate button {
+    width: 100%; padding: 11px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--red); color: #fff; font-size: .95rem; font-weight: 700;
+  }
+  #gate button:hover { background: #a81818; }
+  #gate .err { color: var(--red); font-size: .85rem; margin-bottom: 10px; display: none; }
+  #gate .back { display: block; text-align: center; margin-top: 14px; font-size: .82rem; color: #888; }
+  body.locked { overflow: hidden; }
+  body.locked > header.topbar, body.locked > .wrap { display: none; }
   .sample-banner {
     background: repeating-linear-gradient(45deg, #b8860b, #b8860b 12px, #a67908 12px, #a67908 24px);
     color: #fff; text-align: center; padding: 9px 14px;
@@ -81,6 +106,10 @@
   .sumrow {
     display: grid;
     grid-template-columns: 160px 105px 105px 105px 1fr;
+  }
+  /* หน้าสาธารณะมีแค่ป้ายกับยอดรวม ไม่ต้องกันที่ให้ LT/Spot/chips */
+  .pubview .sumrow {
+    grid-template-columns: 160px 1fr;
     background: #fff; border: 1px solid #dcdfe6; border-radius: 10px;
     overflow: hidden; align-items: stretch;
   }
@@ -375,11 +404,15 @@
   }
 </style>
 </head>
-<body>
+<body class="pubview">
+
+
 
 <header class="topbar">
   <h1>⚓ LNG Vessel Schedule</h1>
-  <a class="dashlink" href="dashboard.html">📊 Dashboard</a>
+  
+    <a class="dashlink" href="staff.html">🔒 Calendar for Staff</a>
+  
   <div class="src">
     
       ไฟล์: <b>Work plan for LO.xlsm</b> (แก้ไขล่าสุด 30/11/2026 08:48)
@@ -470,19 +503,7 @@
       <div class="t2">FEB 2024</div>
     </div>
     <div class="sr-stat"><div class="n c-navy">9</div><div class="l">เรือทั้งเดือน</div></div>
-    <div class="sr-stat"><div class="n c-green">1</div><div class="l">LT</div></div>
-    <div class="sr-stat"><div class="n c-red">8</div><div class="l">Spot</div></div>
-    <div class="sr-chips">
-      
-        <div class="chip">
-          
-            <img src="static/img/logo_ptt.png" alt="">
-          
-          <span class="sname">PTT</span>
-          <span class="scount">9 ลำ</span>
-        </div>
-      
-    </div>
+    
   </div>
   
     
@@ -492,19 +513,7 @@
       <div class="t2">JAN – FEB 2024</div>
     </div>
     <div class="sr-stat"><div class="n c-navy">18</div><div class="l">เรือสะสม</div></div>
-    <div class="sr-stat"><div class="n c-green">4</div><div class="l">LT</div></div>
-    <div class="sr-stat"><div class="n c-red">14</div><div class="l">Spot</div></div>
-    <div class="sr-chips">
-      
-        <div class="chip">
-          
-            <img src="static/img/logo_ptt.png" alt="">
-          
-          <span class="sname">PTT</span>
-          <span class="scount">18 ลำ</span>
-        </div>
-      
-    </div>
+    
   </div>
   
   </div>
@@ -568,18 +577,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 709 — PTT699-10/2024 — SERI CENDERAWASIH — Berth 1 — PTT (Spot) — Qty 143,540 — Density 446.40">
+                  <div class="ship-item" title="Cargo No. 709 — SERI CENDERAWASIH — Berth 1">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">709</span>
-                        <span class="c-cust">PTT699-10/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">SERI CENDERAWASIH</div>
@@ -622,18 +630,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 710 — PTT700-11/2024 — PATRIS — Berth 2 — PTT (Spot) — Qty 158,700 — Density 428.86">
+                  <div class="ship-item" title="Cargo No. 710 — PATRIS — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">710</span>
-                        <span class="c-cust">PTT700-11/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">PATRIS</div>
@@ -664,18 +671,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 711 — PTT701-12/2024 — GASLOG WELLINGTON — Berth 2 — PTT (Spot) — Qty 175,000 — Density 428.53">
+                  <div class="ship-item" title="Cargo No. 711 — GASLOG WELLINGTON — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">711</span>
-                        <span class="c-cust">PTT701-12/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">GASLOG WELLINGTON</div>
@@ -706,18 +712,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 712 — PTT702-13/2024 — WOODSIDE DONALDSON — Berth 2 — PTT (Spot) — Qty 157,900 — Density 450.18">
+                  <div class="ship-item" title="Cargo No. 712 — WOODSIDE DONALDSON — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">712</span>
-                        <span class="c-cust">PTT702-13/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">WOODSIDE DONALDSON</div>
@@ -760,18 +765,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 713 — PTT703-14/2024 — LNG ONDO — Berth 2 — PTT (LT) — Qty 132,600 — Density 452.21">
+                  <div class="ship-item" title="Cargo No. 713 — LNG ONDO — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">713</span>
-                        <span class="c-cust">PTT703-14/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">LNG ONDO</div>
@@ -812,18 +816,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 714 — PTT704-15/2024 — AMANI — Berth 2 — PTT (Spot) — Qty 149,941 — Density 456.10">
+                  <div class="ship-item" title="Cargo No. 714 — AMANI — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">714</span>
-                        <span class="c-cust">PTT704-15/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">AMANI</div>
@@ -864,18 +867,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 715 — PTT705-16/2024 — MALANJE — Berth 1 — PTT (Spot) — Qty 148,500 — Density 444.80">
+                  <div class="ship-item" title="Cargo No. 715 — MALANJE — Berth 1">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">715</span>
-                        <span class="c-cust">PTT705-16/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">MALANJE</div>
@@ -938,18 +940,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 716 — PTT706-17/2024 — BW MAGNOLIA — Berth 2 — PTT (Spot) — Qty 169,200 — Density 458.95">
+                  <div class="ship-item" title="Cargo No. 716 — BW MAGNOLIA — Berth 2">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">716</span>
-                        <span class="c-cust">PTT706-17/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">BW MAGNOLIA</div>
@@ -1022,18 +1023,17 @@
             
               <div class="ships ">
                 
-                  <div class="ship-item" title="Cargo No. 717 — PTT707-18/2024 — LNG SOKOTO — Berth 1 — PTT (Spot) — Density 451.19">
+                  <div class="ship-item" title="Cargo No. 717 — LNG SOKOTO — Berth 1">
                     
                     
                       <div class="cargo">
                         <span class="c-t1">717</span>
-                        <span class="c-cust">PTT707-18/2024</span>
+                        
+                        
                       </div>
                     
                     <div class="shipbox">
                       <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
-                      
-                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
                       
                     </div>
                     <div class="vname">LNG SOKOTO</div>
@@ -1082,9 +1082,9 @@
       <table>
         <thead>
           <tr>
-            <th>วันที่</th><th>ETA</th><th>ชื่อเรือ</th><th>Berth</th><th>Shipper</th>
-            <th>ประเภท</th><th class="r">Unloading Quantity</th>
-            <th class="r">Actual Unloading Quantity</th><th class="r">Density</th><th>LM</th>
+            <th>วันที่</th><th>ETA</th><th>ชื่อเรือ</th><th>Berth</th>
+            
+            <th>LM</th>
           </tr>
         </thead>
         <tbody>
@@ -1094,18 +1094,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">SERI CENDERAWASIH</td>
             <td data-label="Berth">Berth 1</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">143,540</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">139,699</td>
-            <td class="r" data-label="Density">446.40</td>
+            
             <td data-label="Loading Master">PP/TK</td>
           </tr>
           
@@ -1114,18 +1103,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">PATRIS</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">158,700</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">158,679</td>
-            <td class="r" data-label="Density">428.86</td>
+            
             <td data-label="Loading Master">TK/TB</td>
           </tr>
           
@@ -1134,18 +1112,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">GASLOG WELLINGTON</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">175,000</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">163,755</td>
-            <td class="r" data-label="Density">428.53</td>
+            
             <td data-label="Loading Master">CC/PP</td>
           </tr>
           
@@ -1154,18 +1121,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">WOODSIDE DONALDSON</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">157,900</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">157,812</td>
-            <td class="r" data-label="Density">450.18</td>
+            
             <td data-label="Loading Master">EB/TK</td>
           </tr>
           
@@ -1174,18 +1130,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">LNG ONDO</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-lt">LT</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">132,600</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">133,739</td>
-            <td class="r" data-label="Density">452.21</td>
+            
             <td data-label="Loading Master">CC/TB</td>
           </tr>
           
@@ -1194,18 +1139,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">AMANI</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">149,941</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">149,865</td>
-            <td class="r" data-label="Density">456.10</td>
+            
             <td data-label="Loading Master">TK/EB</td>
           </tr>
           
@@ -1214,18 +1148,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">MALANJE</td>
             <td data-label="Berth">Berth 1</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">148,500</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">148,551</td>
-            <td class="r" data-label="Density">444.80</td>
+            
             <td data-label="Loading Master">PP/CC</td>
           </tr>
           
@@ -1234,18 +1157,7 @@
             <td data-label="ETA">07:00</td>
             <td class="b" data-label="ชื่อเรือ">BW MAGNOLIA</td>
             <td data-label="Berth">Berth 2</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">169,200</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">163,642</td>
-            <td class="r" data-label="Density">458.95</td>
+            
             <td data-label="Loading Master">EB/TB</td>
           </tr>
           
@@ -1254,25 +1166,14 @@
             <td data-label="ETA">11:00</td>
             <td class="b" data-label="ชื่อเรือ">LNG SOKOTO</td>
             <td data-label="Berth">Berth 1</td>
-            <td data-label="Shipper">
-              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
-              PTT
-            </td>
-            <td data-label="ประเภท">
-              
-                <span class="tag tag-spot">Spot</span>
-              
-            </td>
-            <td class="r" data-label="Unloading Quantity">–</td>
-            <td class="r actual" data-label="Actual Unloading Quantity">118,044</td>
-            <td class="r" data-label="Density">451.19</td>
+            
             <td data-label="Loading Master">TK/CC</td>
           </tr>
           
         </tbody>
       </table>
     </div>
-    <div class="note">– = เรือที่ยังไม่เข้าเทียบท่า จึงยังไม่มีข้อมูล Unloading Quantity / Density ใน Excel</div>
+    
   </div>
   
 
@@ -1298,6 +1199,8 @@
 
 </div>
 
+
+
 <script>
 // ── ปุ่มเลื่อนเดือน ก่อนหน้า / ถัดไป ──────────────────────────────────────
 (function () {
@@ -1309,6 +1212,8 @@
 
   // เว็บ static ลิงก์เป็นไฟล์ (2026-12.html) ส่วนตอนรันบนเครื่องใช้ query string
   var STATIC = /_go\(\)/.test(mSel.getAttribute('onchange') || '');
+  // ต้องอยู่ในชุดเดิม: หน้า staff ไปหน้า staff ไม่หลุดไปชุดสาธารณะ
+  var PREFIX = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
   var YEARS = [].map.call(ySel.options, function (o) { return +o.value; });
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -1324,7 +1229,7 @@
   function go(d) {
     var t = target(d);
     if (!t) return;
-    location.href = STATIC ? (t.y + '-' + pad(t.m) + '.html')
+    location.href = STATIC ? (PREFIX + t.y + '-' + pad(t.m) + '.html')
                            : ('?month=' + t.m + '&year=' + t.y);
   }
 
@@ -1353,6 +1258,7 @@
   if (!input) return;
 
   var DATA = null, loading = false;
+  var PUB = true;   // หน้าสาธารณะ: ซ่อนข้อมูล shipper / เชิงพาณิชย์
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
   // หน้าเว็บ static ลิงก์เป็นไฟล์ (2026-08.html) ส่วนตอนรันบนเครื่องใช้ query string
@@ -1370,7 +1276,9 @@
   }
   function dec(n){ return (!n) ? '–' : Number(n).toFixed(2); }
   function monthHref(y, m){
-    return STATIC ? (y + '-' + pad(m) + '.html') : ('?month=' + m + '&year=' + y);
+    // อยู่ชุดไหนก็ลิงก์ไปชุดนั้น (สาธารณะ / staff)
+    var prefix = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
+    return STATIC ? (prefix + y + '-' + pad(m) + '.html') : ('?month=' + m + '&year=' + y);
   }
 
   function load(then) {
@@ -1402,7 +1310,7 @@
 
     var head = '<div class="vs-sum"><b>' + esc(name) + '</b>' +
       '<span class="pill">' + rows.length + ' เที่ยว</span>' +
-      '<span class="pill">เข้าเทียบท่าแล้ว ' + done + '</span>' +
+      (PUB ? '' : '<span class="pill">เข้าเทียบท่าแล้ว ' + done + '</span>') +
       '<span class="pill">ครั้งแรก ' + first.d + ' ' + MON[first.m - 1] + ' ' + first.y + '</span>' +
       '<span class="pill">ล่าสุด ' + last.d + ' ' + MON[last.m - 1] + ' ' + last.y + '</span>' +
       '</div>';
@@ -1417,13 +1325,15 @@
           r.d + ' ' + MON[r.m - 1] + ' ' + r.y + '</a></td>' +
         '<td data-label="ETA">' + esc(r.eta || '–') + '</td>' +
         '<td data-label="Berth">Berth ' + r.b + '</td>' +
-        '<td data-label="Shipper">' + esc(r.sh) + '</td>' +
-        '<td data-label="ประเภท">' + tag + '</td>' +
+        (PUB ? '' :
+          '<td data-label="Shipper">' + esc(r.sh) + '</td>' +
+          '<td data-label="ประเภท">' + tag + '</td>') +
         '<td data-label="Cargo No.">' + esc(r.t1 || '–') +
-          (r.cust ? '<br><span style="color:#8a8f99;font-size:.85em">' + esc(r.cust) + '</span>' : '') + '</td>' +
-        '<td class="r" data-label="Unloading Quantity">' + num(r.qty) + '</td>' +
-        '<td class="r actual" data-label="Actual Unloading Quantity">' + num(r.act) + '</td>' +
-        '<td class="r" data-label="Density">' + dec(r.den) + '</td>' +
+          ((!PUB && r.cust) ? '<br><span style="color:#8a8f99;font-size:.85em">' + esc(r.cust) + '</span>' : '') + '</td>' +
+        (PUB ? '' :
+          '<td class="r" data-label="Unloading Quantity">' + num(r.qty) + '</td>' +
+          '<td class="r actual" data-label="Actual Unloading Quantity">' + num(r.act) + '</td>' +
+          '<td class="r" data-label="Density">' + dec(r.den) + '</td>') +
         '<td data-label="Loading Master">' + esc(r.lm) + '</td>' +
         '<td data-label="Agent / Surveyor">' + esc(crew) + '</td>' +
       '</tr>';
@@ -1431,9 +1341,11 @@
 
     out.innerHTML = head +
       '<div class="detail"><div class="table-wrap"><table><thead><tr>' +
-      '<th>วันที่</th><th>ETA</th><th>Berth</th><th>Shipper</th><th>ประเภท</th>' +
-      '<th>Cargo No.</th><th class="r">Unloading Quantity</th>' +
-      '<th class="r">Actual Unloading Quantity</th><th class="r">Density</th>' +
+      '<th>วันที่</th><th>ETA</th><th>Berth</th>' +
+      (PUB ? '' : '<th>Shipper</th><th>ประเภท</th>') +
+      '<th>Cargo No.</th>' +
+      (PUB ? '' : '<th class="r">Unloading Quantity</th>' +
+                  '<th class="r">Actual Unloading Quantity</th><th class="r">Density</th>') +
       '<th>LM</th><th>Agent / Surveyor</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
   }
@@ -1488,7 +1400,7 @@
 function _go(){
   var m = document.querySelector('select[name=month]').value.padStart(2,'0');
   var y = document.querySelector('select[name=year]').value;
-  location.href = y + '-' + m + '.html';
+  location.href = '' + y + '-' + m + '.html';
 }
 </script>
 </body>

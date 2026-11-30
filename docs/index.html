@@ -15,6 +15,7 @@
 <script>
 (function () {
   var BUILT = '2026-12.html';                 // เดือนที่คำนวณไว้ตอน build (ตัวสำรอง)
+  var PREFIX = '';
   var YEARS = [2023,2024,2025,2026,2027];
   function go(href) { location.replace(href); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -34,7 +35,7 @@
         if (d >= t && (!best || d < best.d)) best = { d: d, y: v.y, m: v.m };
       });
       done = true; clearTimeout(timer);
-      go(best ? best.y + '-' + pad(best.m) + '.html' : BUILT);
+      go(best ? PREFIX + best.y + '-' + pad(best.m) + '.html' : BUILT);
     })
     .catch(function () { if (!done) { done = true; clearTimeout(timer); go(BUILT); } });
 })();

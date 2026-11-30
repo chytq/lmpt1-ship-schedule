@@ -1,0 +1,1623 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FEBRUARY 2024 — LNG Vessel Schedule</title>
+<link rel="icon" href="static/img/ship_berth1.png">
+<link rel="stylesheet" href="static/fonts.css">
+<style>
+  :root {
+    --red: #C81E1E; --navy: #1A2340; --gray: #b4b4b4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-ui);
+    background: #F0F2F5; color: #222;
+  }
+  header.topbar {
+    background: var(--navy); color: #fff;
+    padding: 10px 24px; display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap;
+  }
+  header.topbar h1 { font-size: 1.15rem; font-weight: 600; }
+
+  /* ── ประตูรหัสผ่าน (เฉพาะหน้า Calendar for Staff) ── */
+  #gate {
+    position: fixed; inset: 0; z-index: 50; background: var(--navy);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #gate .box {
+    background: #fff; border-radius: 12px; padding: 30px 28px;
+    width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+  }
+  #gate h1 { font-size: 1.1rem; color: var(--navy); margin-bottom: 4px; }
+  #gate p.sub { font-size: .82rem; color: #777; margin-bottom: 18px; line-height: 1.5; }
+  #gate input {
+    width: 100%; padding: 11px 13px; font-size: 1rem; margin-bottom: 12px;
+    border: 1px solid #ccc; border-radius: 6px;
+  }
+  #gate button {
+    width: 100%; padding: 11px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--red); color: #fff; font-size: .95rem; font-weight: 700;
+  }
+  #gate button:hover { background: #a81818; }
+  #gate .err { color: var(--red); font-size: .85rem; margin-bottom: 10px; display: none; }
+  #gate .back { display: block; text-align: center; margin-top: 14px; font-size: .82rem; color: #888; }
+  body.locked { overflow: hidden; }
+  body.locked > header.topbar, body.locked > .wrap { display: none; }
+  .sample-banner {
+    background: repeating-linear-gradient(45deg, #b8860b, #b8860b 12px, #a67908 12px, #a67908 24px);
+    color: #fff; text-align: center; padding: 9px 14px;
+    font-size: .88rem; font-weight: 600; letter-spacing: .2px;
+  }
+  header.topbar .src { margin-left: auto; font-size: .8rem; opacity: .85; }
+  header.topbar .dashlink {
+    color: #fff; background: rgba(255,255,255,.14); text-decoration: none;
+    font-size: .82rem; font-weight: 600; padding: 5px 12px; border-radius: 14px;
+  }
+  header.topbar .dashlink:hover { background: rgba(255,255,255,.26); }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 16px 24px 40px; }
+
+  /* ── controls: เฉพาะ month/year dropdown ── */
+  .controls {
+    background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 14px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .controls > *:not(form) { display: none !important; }
+  .controls form { display: flex !important; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .controls form label { font-size: .85rem; color: #555; }
+  .controls form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: .9rem; background: #fff; cursor: pointer; }
+  .controls label:has(input[type=text]),
+  .controls input[type=text] { display: none !important; }
+  .upload-form { display: none !important; }
+
+  /* ปุ่มเลื่อนเดือน ก่อน/ถัดไป */
+  .navbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; flex: none;
+    border: 1px solid #ccc; border-radius: 6px; background: #fff;
+    color: var(--navy); cursor: pointer;
+  }
+  .navbtn:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .navbtn:disabled { opacity: .3; cursor: default; }
+  .navbtn svg { width: 16px; height: 16px; display: block; }
+  .btn {
+    padding: 7px 14px; border: 0; border-radius: 5px; cursor: pointer;
+    font-size: .88rem; font-weight: 600; text-decoration: none;
+    display: inline-block;
+  }
+  .btn-red  { background: var(--red);  color: #fff; }
+  .btn-navy { background: var(--navy); color: #fff; }
+  .btn-gray { background: #dce0ea; color: var(--navy); }
+  .upload-form { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .flash {
+    background: #e8f4e8; border: 1px solid #9c9; color: #1A6B1A;
+    border-radius: 6px; padding: 8px 14px; margin-bottom: 12px; font-size: .9rem;
+  }
+  .error {
+    background: #fdecec; border: 1px solid #e99; color: var(--red);
+    border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;
+  }
+
+  /* ── summary ── */
+  .summary { margin-bottom: 16px; }
+  .sumrow {
+    display: grid;
+    grid-template-columns: 160px 105px 105px 105px 1fr;
+  }
+  /* หน้าสาธารณะมีแค่ป้ายกับยอดรวม ไม่ต้องกันที่ให้ LT/Spot/chips */
+  .pubview .sumrow {
+    grid-template-columns: 160px 1fr;
+    background: #fff; border: 1px solid #dcdfe6; border-radius: 10px;
+    overflow: hidden; align-items: stretch;
+  }
+  .sumrow + .sumrow { margin-top: 8px; }
+  .sr-label {
+    color: #fff; padding: 10px 16px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .sumrow.month .sr-label { background: var(--red); }
+  .sumrow.ytd   .sr-label { background: var(--navy); }
+  .sr-label .t1 { font-weight: 700; font-size: .95rem; }
+  .sr-label .t2 { font-size: .72rem; opacity: .85; letter-spacing: 1.5px; text-transform: uppercase; }
+  .sr-stat {
+    display: flex; flex-direction: column; justify-content: center;
+    text-align: center; padding: 8px 4px;
+    border-right: 1px solid #eceff4;
+  }
+  .sr-stat .n { font-size: 1.7rem; font-weight: 700; line-height: 1.15; }
+  .sr-stat .l { font-size: .74rem; color: #666; }
+  .c-navy  { color: var(--navy); }
+  .c-green { color: #1a6b1a; }
+  .c-red   { color: var(--red); }
+  .sr-chips {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 10px 14px;
+  }
+  .chip {
+    display: flex; align-items: center; gap: 7px;
+    background: #f4f6fa; border: 1px solid #dde3ee; border-radius: 20px;
+    padding: 4px 12px 4px 8px;
+  }
+  .chip img { height: 20px; max-width: 52px; object-fit: contain; }
+  .chip .sname  { font-weight: 700; font-size: .85rem; color: var(--navy); }
+  .chip .scount { font-size: .8rem; color: var(--red); font-weight: 700; }
+
+  /* ── detail table ── */
+  .detail { margin-top: 22px; }
+  .detail h2 { font-size: 1.05rem; color: var(--navy); margin-bottom: 8px; }
+  .table-wrap {
+    overflow-x: auto; background: #fff;
+    border: 1px solid #dcdfe6; border-radius: 8px;
+  }
+  .detail table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  .detail th {
+    background: var(--navy); color: #fff; text-align: left;
+    padding: 8px 12px; font-size: .8rem; white-space: nowrap;
+  }
+  .detail th.r, .detail td.r { text-align: right; }
+  .detail td { padding: 7px 12px; border-top: 1px solid #eceff4; white-space: nowrap; }
+  .detail tr:nth-child(even) td { background: #f7f8fb; }
+  .detail td.b { font-weight: 700; }
+  .detail td.actual { color: #146c14; font-weight: 700; }   /* Actual = เขียวเข้ม */
+  .tlogo { height: 16px; max-width: 44px; object-fit: contain; vertical-align: -3px; margin-right: 4px; }
+  .tag {
+    display: inline-block; padding: 1px 10px; border-radius: 12px;
+    font-size: .75rem; font-weight: 700; color: #fff;
+  }
+  .tag-lt   { background: #1a6b1a; }
+  .tag-spot { background: var(--red); }
+  .note { font-size: .75rem; color: #888; margin-top: 6px; }
+
+  /* ── calendar header ── */
+  .cal-head {
+    display: flex; align-items: baseline; margin: 6px 2px 10px;
+  }
+  .cal-head .m { font-size: 2.6rem; font-weight: 700; color: var(--red); letter-spacing: 1px; }
+  .cal-head .y { margin-left: auto; text-align: right; }
+  .cal-head .y .yr { font-size: 1.9rem; font-weight: 700; color: var(--red); }
+  .cal-head .y .cap { font-size: .95rem; color: #444; letter-spacing: 4px; }
+
+  /* ── grid ── */
+  .swipe-hint { display: none; }
+  .grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .grid {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    border: 1px solid var(--gray); background: var(--gray); gap: 1px;
+  }
+  .wd {
+    background: #373737; color: #fff; text-align: center;
+    font-weight: 700; font-size: .85rem; padding: 10px 0;
+  }
+  .wd.sun { background: #5a1414; }
+  .cell {
+    background: #fff; min-height: 128px; padding: 4px 4px 6px; position: relative;
+  }
+  .cell.alt   { background: #F0F0F0; }
+  .cell.blank { background: #9e9e9e; }
+  .cell.today { outline: 3px solid #f0a500; outline-offset: -3px; }
+  .cell .num  { font-weight: 700; font-size: .95rem; }
+  .cell.sun .num { color: var(--red); }
+  /* 🏝️ = วันหยุดตามประเพณีของบริษัท */
+  .holi { font-size: .82rem; margin-left: 3px; cursor: help; vertical-align: 1px; }
+
+  .ships { display: flex; justify-content: center; gap: 2px; margin-top: 6px; flex-wrap: wrap; }
+  .ship-item { text-align: center; width: 100%; }
+  .ships.two .ship-item { width: 48%; }
+  .ships.many .ship-item { width: 48%; }
+  .shipbox { position: relative; display: inline-block; width: 78%; }
+  .ships.two .shipbox, .ships.many .shipbox { width: 92%; }
+  .shipbox img.ship { width: 100%; display: block; }
+  .shipbox img.logo {
+    position: absolute; left: 50%; top: 24%;
+    transform: translateX(-50%);
+    max-height: 55%; max-width: 62%;
+  }
+  /* Agent / Surveyor — มุมขวาบนของช่อง (Agent ฟ้า, Surveyor เขียว) */
+  .crew {
+    display: flex; flex-direction: column; align-items: flex-end;
+    line-height: 1.25; max-width: 62%; text-align: right;
+  }
+  .crew .agent    { font-size: .66rem; font-weight: 700; color: #1565c0; }
+  .crew .surveyor { font-size: .66rem; font-weight: 700; color: #1a7a1a; }
+  /* เรือลำเดียว: ลอยไปมุมขวาบนของช่อง (วันที่อยู่ซ้าย) */
+  .ships:not(.two):not(.many) .crew {
+    position: absolute; top: 4px; right: 5px; z-index: 2;
+  }
+  /* หลายลำ: อยู่ในบล็อกของแต่ละลำ ชิดขวา จะได้ไม่ทับกัน */
+  .ships.two .crew, .ships.many .crew {
+    position: static; align-items: center; text-align: center;
+    max-width: 100%; margin-bottom: 1px;
+  }
+
+  /* เลข cargo — อยู่แถวบนสุดของแต่ละลำ ก่อนรูปเรือ */
+  .cargo {
+    display: flex; flex-direction: column; align-items: center;
+    line-height: 1.2; margin-bottom: 2px;
+  }
+  .cargo .c-t1 {
+    font-size: .68rem; font-weight: 700; color: var(--navy);
+    background: #e8ecf5; border-radius: 8px; padding: 0 7px;
+  }
+  .cargo .c-cust { font-size: .62rem; color: #7a7f8a; letter-spacing: -.2px; }
+  .vname { font-size: .72rem; font-weight: 700; line-height: 1.15; word-break: break-word; }
+  .lm    { font-size: .66rem; color: #666; }
+  .ships.two .vname, .ships.many .vname { font-size: .64rem; }
+  .ships.two .lm,   .ships.many .lm    { font-size: .6rem; }
+
+  /* ── ค้นหาเรือรายลำ ── */
+  .vsearch { margin-top: 26px; }
+  .vsearch h2 { font-size: 1.05rem; color: var(--navy); margin-bottom: 4px; }
+  .vs-hint { font-size: .82rem; color: #888; margin-bottom: 10px; }
+  .vs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .vs-bar input {
+    flex: 1 1 320px; max-width: 420px; padding: 9px 12px; font-size: .95rem;
+    border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222;
+  }
+  .vs-bar input:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
+  .vs-bar button {
+    padding: 9px 16px; border: 0; border-radius: 6px; cursor: pointer;
+    background: #e4e7ee; color: #444; font-size: .88rem; font-weight: 600;
+  }
+  .vs-bar button:hover { background: #d6dae4; }
+  .vs-sum {
+    background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; font-size: .9rem;
+  }
+  .vs-sum b { color: var(--navy); font-size: 1.05rem; }
+  .vs-sum .pill {
+    display: inline-block; background: #f0f2f7; border-radius: 12px;
+    padding: 2px 10px; margin-left: 6px; font-size: .8rem; color: #555;
+  }
+  .vs-msg { color: #888; font-size: .9rem; padding: 8px 0; }
+  .vs-out .table-wrap { margin-top: 0; }
+  .vs-out a.mlink { color: var(--navy); font-weight: 700; text-decoration: none; }
+  .vs-out a.mlink:hover { text-decoration: underline; }
+
+  /* ── footer ── */
+  .foot {
+    display: flex; align-items: flex-end; margin-top: 14px; flex-wrap: wrap; gap: 20px;
+  }
+  .upd .t { color: var(--red); font-weight: 700; }
+  .upd .v { color: var(--navy); font-weight: 700; }
+  /* คำอธิบายสัญลักษณ์เรือ — อยู่ใต้ปฏิทินทันที */
+  .legend {
+    display: flex; gap: 26px; justify-content: flex-end;
+    margin: 10px 2px 0; padding-top: 10px; border-top: 1px solid #e3e6ec;
+  }
+  .legend .item { display: flex; align-items: center; gap: 10px; }
+  .legend img { width: 90px; }
+  .legend span { color: var(--navy); font-weight: 700; font-size: .9rem; }
+  .legend .holi-key { gap: 6px; }
+  .legend .holi-key span:first-child { font-size: 1.1rem; }
+  .skipped { font-size: .8rem; color: #a66; margin-top: 8px; }
+
+  @media (max-width: 820px) {
+    body { -webkit-text-size-adjust: 100%; }
+    .wrap { padding: 10px 12px 32px; }
+    header.topbar { padding: 10px 14px; }
+
+    header.topbar .src { margin-left: 0; width: 100%; font-size: .72rem; }
+
+    /* แถบสรุป: ป้ายเต็มแถว ตัวเลข 3 ช่อง chip ลงมาข้างล่าง */
+    .sumrow { grid-template-columns: repeat(3, 1fr); }
+    .sr-label {
+      grid-column: 1 / -1; flex-direction: row; gap: 10px;
+      align-items: baseline; padding: 8px 12px;
+    }
+    .sr-stat:last-of-type { border-right: 0; }
+    .sr-stat .n { font-size: 1.45rem; }
+    .sr-chips { grid-column: 1 / -1; border-top: 1px solid #eceff4; padding: 8px 12px; }
+
+    /* ปฏิทิน: บีบให้พอดีจอ ไม่ต้องเลื่อนเลย
+       ช่องเหลือ ~50px ต่อวัน จึงต้องย่อทุกอย่างและให้ชื่อเรือตัดบรรทัดได้ */
+    .swipe-hint { display: none; }
+    .grid-wrap { overflow: visible; margin: 0 -6px; }
+    .grid { min-width: 0; }
+    .wd { font-size: .62rem; padding: 6px 0; letter-spacing: -.2px; }
+    .cell { min-height: 96px; padding: 2px 1px 3px; }
+    .cell .num { font-size: .66rem; }
+    .cal-head .m  { font-size: 1.7rem; }
+    .cal-head .y .yr { font-size: 1.3rem; }
+    .cal-head .y .cap { font-size: .72rem; letter-spacing: 2px; }
+
+    /* วันที่มีหลายลำ: วางซ้อนกันแทนซ้ายขวา จะได้ใช้ความกว้างเต็มช่อง
+       ตัวหนังสือเลยใหญ่เท่ากันทุกลำ ไม่ต้องบีบเหลือ 6px */
+    .ships { gap: 1px; margin-top: 2px; }
+    .shipbox,
+    .ships.two .shipbox, .ships.many .shipbox { width: 90%; }
+    .ship-item,
+    .ships.two .ship-item, .ships.many .ship-item { width: 100%; }
+    .ships.two .ship-item + .ship-item,
+    .ships.many .ship-item + .ship-item {
+      margin-top: 3px; padding-top: 3px; border-top: 1px dotted #cfd4dd;
+    }
+    .vname,
+    .ships.two .vname, .ships.many .vname {
+      font-size: 8.5px; line-height: 1.12; letter-spacing: -.3px;
+      overflow-wrap: anywhere;
+    }
+    .lm,
+    .ships.two .lm, .ships.many .lm {
+      font-size: 8px; line-height: 1.2; color: #555; letter-spacing: -.3px;
+    }
+    /* ช่องแคบเกินกว่าจะลอยไปมุมขวาได้ ไม่งั้นทับเลข cargo — วางเรียงปกติแทน */
+    .ships:not(.two):not(.many) .crew,
+    .ships.two .crew, .ships.many .crew {
+      position: static; align-items: center; text-align: center;
+      max-width: 100%; line-height: 1.15; margin-bottom: 1px;
+    }
+    .crew .agent, .crew .surveyor { font-size: 7px; letter-spacing: -.3px; overflow-wrap: anywhere; }
+    .cargo { margin-bottom: 1px; line-height: 1.15; }
+    .cargo .c-t1   { font-size: 8px; padding: 0 5px; border-radius: 6px; }
+    .cargo .c-cust { font-size: 7px; letter-spacing: -.4px; overflow-wrap: anywhere; }
+
+    /* ตารางรายละเอียด: เปลี่ยนเป็นการ์ด จะได้ไม่ต้องเลื่อนซ้ายขวา */
+    .table-wrap { overflow: visible; border: 0; background: transparent; }
+    .detail table, .detail tbody, .detail tr, .detail td { display: block; width: 100%; }
+    .detail thead { display: none; }
+    .detail tr {
+      background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+      padding: 4px 12px 8px; margin-bottom: 10px;
+    }
+    .detail tr:nth-child(even) td { background: transparent; }
+    .detail td {
+      border-top: 0; padding: 5px 0; white-space: normal;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      border-bottom: 1px dashed #eef1f5;
+    }
+    .detail td:last-child { border-bottom: 0; }
+    .detail td::before {
+      content: attr(data-label);
+      color: #888; font-size: .76rem; flex: none;
+    }
+    .detail td.r { text-align: right; }
+    .detail td.b { font-size: 1rem; }
+    .detail td.b::before { color: #aaa; }
+
+    .foot { gap: 12px; }
+    .legend { justify-content: center; gap: 22px; margin-top: 8px; padding-top: 8px; }
+    .legend img { width: 60px; }
+    .legend span { font-size: .82rem; }
+  }
+  /* จอแคบ: บีบแถวเลือกเดือนให้อยู่บรรทัดเดียว ปุ่มใหญ่ขึ้นให้นิ้วกดง่าย
+     (ใช้เฉพาะจอมือถือจริง ๆ ไม่งั้นจอกลางจะถูกดันจนปุ่มไปติดขอบขวา) */
+  @media (max-width: 560px) {
+    .controls { padding: 8px 10px; }
+    .controls form { flex-wrap: nowrap !important; gap: 6px !important; }
+    .controls form label { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .controls form select { min-width: 0; }
+    .navbtn { width: 38px; height: 38px; }
+    .navbtn svg { width: 18px; height: 18px; }
+  }
+
+  @media (max-width: 420px) {
+    .sr-label .t2 { display: none; }
+    .sr-stat .n { font-size: 1.25rem; }
+    .chip { padding: 3px 10px 3px 6px; }
+    .chip .sname { font-size: .78rem; }
+  }
+  @media print {
+    .controls, header.topbar, .upload-form { display: none !important; }
+  }
+</style>
+</head>
+<body class="locked">
+
+
+<div id="gate">
+  <form class="box" id="gate-form">
+    <h1>🔒 Calendar for Staff</h1>
+    <p class="sub">หน้านี้แสดงข้อมูล Shipper และปริมาณ สำหรับผู้ที่มีรหัสผ่านเท่านั้น</p>
+    <div class="err" id="gate-err">รหัสผ่านไม่ถูกต้อง</div>
+    <input type="password" id="gate-pw" placeholder="รหัสผ่าน" autocomplete="current-password" autofocus>
+    <button type="submit">เข้าดูตารางเรือ</button>
+    <a class="back" href="index.html">← กลับไปหน้าปฏิทินสาธารณะ</a>
+  </form>
+</div>
+
+
+<header class="topbar">
+  <h1>⚓ LNG Vessel Schedule</h1>
+  
+    <a class="dashlink" href="dashboard.html">📊 Dashboard</a>
+    <a class="dashlink" href="index.html">ปฏิทินสาธารณะ</a>
+  
+  <div class="src">
+    
+      ไฟล์: <b>Work plan for LO.xlsm</b> (แก้ไขล่าสุด 30/11/2026 08:48)
+    
+  </div>
+</header>
+
+
+
+<div class="wrap">
+
+  
+    
+  
+
+  <div class="controls">
+    <form method="get" action="/" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="navbtn" id="m-prev" title="เดือนก่อนหน้า" aria-label="เดือนก่อนหน้า">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 5 8 12 15 19"/>
+        </svg>
+      </button>
+      <label>เดือน
+        <select name="month" onchange="_go()">
+          
+            <option value="1" >January</option>
+          
+            <option value="2" selected>February</option>
+          
+            <option value="3" >March</option>
+          
+            <option value="4" >April</option>
+          
+            <option value="5" >May</option>
+          
+            <option value="6" >June</option>
+          
+            <option value="7" >July</option>
+          
+            <option value="8" >August</option>
+          
+            <option value="9" >September</option>
+          
+            <option value="10" >October</option>
+          
+            <option value="11" >November</option>
+          
+            <option value="12" >December</option>
+          
+        </select>
+      </label>
+      <label>ปี
+        <select name="year" onchange="_go()">
+          
+            <option value="2023" >2023</option>
+          
+            <option value="2024" selected>2024</option>
+          
+            <option value="2025" >2025</option>
+          
+            <option value="2026" >2026</option>
+          
+            <option value="2027" >2027</option>
+          
+        </select>
+      </label>
+      <button type="button" class="navbtn" id="m-next" title="เดือนถัดไป" aria-label="เดือนถัดไป">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 5 16 12 9 19"/>
+        </svg>
+      </button>
+      <input type="hidden" name="sheet" value="Sheet1">
+    </form>
+  </div>
+
+  
+
+  
+
+  
+  <div class="summary">
+    
+  <div class="sumrow month">
+    <div class="sr-label">
+      <div class="t1">รายเดือน</div>
+      <div class="t2">FEB 2024</div>
+    </div>
+    <div class="sr-stat"><div class="n c-navy">9</div><div class="l">เรือทั้งเดือน</div></div>
+    
+      <div class="sr-stat"><div class="n c-green">1</div><div class="l">LT</div></div>
+      <div class="sr-stat"><div class="n c-red">8</div><div class="l">Spot</div></div>
+      <div class="sr-chips">
+        
+          <div class="chip">
+            
+              <img src="static/img/logo_ptt.png" alt="">
+            
+            <span class="sname">PTT</span>
+            <span class="scount">9 ลำ</span>
+          </div>
+        
+      </div>
+    
+  </div>
+  
+    
+  <div class="sumrow ytd">
+    <div class="sr-label">
+      <div class="t1">สะสมปี 2024</div>
+      <div class="t2">JAN – FEB 2024</div>
+    </div>
+    <div class="sr-stat"><div class="n c-navy">18</div><div class="l">เรือสะสม</div></div>
+    
+      <div class="sr-stat"><div class="n c-green">4</div><div class="l">LT</div></div>
+      <div class="sr-stat"><div class="n c-red">14</div><div class="l">Spot</div></div>
+      <div class="sr-chips">
+        
+          <div class="chip">
+            
+              <img src="static/img/logo_ptt.png" alt="">
+            
+            <span class="sname">PTT</span>
+            <span class="scount">18 ลำ</span>
+          </div>
+        
+      </div>
+    
+  </div>
+  
+  </div>
+  
+
+  <div class="cal-head">
+    <div class="m">FEBRUARY</div>
+    <div class="y">
+      <div class="yr">2024</div>
+      <div class="cap">CALENDAR</div>
+    </div>
+  </div>
+
+  <div class="swipe-hint">← เลื่อนซ้ายขวาเพื่อดูทั้งเดือน →</div>
+  <div class="grid-wrap">
+  <div class="grid">
+    
+      <div class="wd sun">SUN</div>
+    
+      <div class="wd ">MON</div>
+    
+      <div class="wd ">TUE</div>
+    
+      <div class="wd ">WED</div>
+    
+      <div class="wd ">THU</div>
+    
+      <div class="wd ">FRI</div>
+    
+      <div class="wd ">SAT</div>
+    
+
+    
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">1</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 709 — PTT699-10/2024 — SERI CENDERAWASIH — Berth 1 — PTT (Spot) — Qty 143,540 — Density 446.40">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">709</span>
+                        
+                        <span class="c-cust">PTT699-10/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">SERI CENDERAWASIH</div>
+                    <div class="lm">PP/TK</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">2</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">3</div>
+            
+          </div>
+        
+      
+    
+      
+        
+        
+          
+          <div class="cell alt sun
+                      ">
+            <div class="num">4</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 710 — PTT700-11/2024 — PATRIS — Berth 2 — PTT (Spot) — Qty 158,700 — Density 428.86">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">710</span>
+                        
+                        <span class="c-cust">PTT700-11/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">PATRIS</div>
+                    <div class="lm">TK/TB</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">5</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">6</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 711 — PTT701-12/2024 — GASLOG WELLINGTON — Berth 2 — PTT (Spot) — Qty 175,000 — Density 428.53">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">711</span>
+                        
+                        <span class="c-cust">PTT701-12/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">GASLOG WELLINGTON</div>
+                    <div class="lm">CC/PP</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">7</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">8</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 712 — PTT702-13/2024 — WOODSIDE DONALDSON — Berth 2 — PTT (Spot) — Qty 157,900 — Density 450.18">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">712</span>
+                        
+                        <span class="c-cust">PTT702-13/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">WOODSIDE DONALDSON</div>
+                    <div class="lm">EB/TK</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">9</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">10</div>
+            
+          </div>
+        
+      
+    
+      
+        
+        
+          
+          <div class="cell alt sun
+                      ">
+            <div class="num">11</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 713 — PTT703-14/2024 — LNG ONDO — Berth 2 — PTT (LT) — Qty 132,600 — Density 452.21">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">713</span>
+                        
+                        <span class="c-cust">PTT703-14/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">LNG ONDO</div>
+                    <div class="lm">CC/TB</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">12</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">13</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">14</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 714 — PTT704-15/2024 — AMANI — Berth 2 — PTT (Spot) — Qty 149,941 — Density 456.10">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">714</span>
+                        
+                        <span class="c-cust">PTT704-15/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">AMANI</div>
+                    <div class="lm">TK/EB</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">15</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">16</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">17</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 715 — PTT705-16/2024 — MALANJE — Berth 1 — PTT (Spot) — Qty 148,500 — Density 444.80">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">715</span>
+                        
+                        <span class="c-cust">PTT705-16/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">MALANJE</div>
+                    <div class="lm">PP/CC</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+    
+      
+        
+        
+          
+          <div class="cell alt sun
+                      ">
+            <div class="num">18</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">19</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">20</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">21</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">22</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 716 — PTT706-17/2024 — BW MAGNOLIA — Berth 2 — PTT (Spot) — Qty 169,200 — Density 458.95">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">716</span>
+                        
+                        <span class="c-cust">PTT706-17/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth2.png" alt="Berth 2">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">BW MAGNOLIA</div>
+                    <div class="lm">EB/TB</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">23</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">24</div>
+            
+          </div>
+        
+      
+    
+      
+        
+        
+          
+          <div class="cell alt sun
+                      ">
+            <div class="num">25</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">26</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">27</div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell  
+                      ">
+            <div class="num">28</div>
+            
+              <div class="ships ">
+                
+                  <div class="ship-item" title="Cargo No. 717 — PTT707-18/2024 — LNG SOKOTO — Berth 1 — PTT (Spot) — Density 451.19">
+                    
+                    
+                      <div class="cargo">
+                        <span class="c-t1">717</span>
+                        
+                        <span class="c-cust">PTT707-18/2024</span>
+                      </div>
+                    
+                    <div class="shipbox">
+                      <img class="ship" src="static/img/ship_berth1.png" alt="Berth 1">
+                      
+                        <img class="logo" src="static/img/logo_ptt.png" alt="PTT">
+                      
+                    </div>
+                    <div class="vname">LNG SOKOTO</div>
+                    <div class="lm">TK/CC</div>
+                  </div>
+                
+              </div>
+            
+          </div>
+        
+      
+        
+        
+          
+          <div class="cell alt 
+                      ">
+            <div class="num">29</div>
+            
+          </div>
+        
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+        
+        
+          <div class="cell blank"></div>
+        
+      
+    
+  </div>
+  </div>
+
+  <div class="legend">
+    
+    <div class="item"><img src="static/img/ship_berth1.png" alt=""><span>Berth 1</span></div>
+    <div class="item"><img src="static/img/ship_berth2.png" alt=""><span>Berth 2</span></div>
+  </div>
+
+  
+  <div class="detail">
+    <h2>รายละเอียดเรือ — FEBRUARY 2024</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>วันที่</th><th>ETA</th><th>ชื่อเรือ</th><th>Berth</th>
+            
+              <th>Shipper</th><th>ประเภท</th><th class="r">Unloading Quantity</th>
+              <th class="r">Actual Unloading Quantity</th><th class="r">Density</th>
+            
+            <th>LM</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td data-label="วันที่">1 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">SERI CENDERAWASIH</td>
+            <td data-label="Berth">Berth 1</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">143,540</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">139,699</td>
+            <td class="r" data-label="Density">446.40</td>
+            
+            <td data-label="Loading Master">PP/TK</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">4 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">PATRIS</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">158,700</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">158,679</td>
+            <td class="r" data-label="Density">428.86</td>
+            
+            <td data-label="Loading Master">TK/TB</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">6 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">GASLOG WELLINGTON</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">175,000</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">163,755</td>
+            <td class="r" data-label="Density">428.53</td>
+            
+            <td data-label="Loading Master">CC/PP</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">8 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">WOODSIDE DONALDSON</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">157,900</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">157,812</td>
+            <td class="r" data-label="Density">450.18</td>
+            
+            <td data-label="Loading Master">EB/TK</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">11 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">LNG ONDO</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-lt">LT</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">132,600</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">133,739</td>
+            <td class="r" data-label="Density">452.21</td>
+            
+            <td data-label="Loading Master">CC/TB</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">14 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">AMANI</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">149,941</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">149,865</td>
+            <td class="r" data-label="Density">456.10</td>
+            
+            <td data-label="Loading Master">TK/EB</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">17 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">MALANJE</td>
+            <td data-label="Berth">Berth 1</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">148,500</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">148,551</td>
+            <td class="r" data-label="Density">444.80</td>
+            
+            <td data-label="Loading Master">PP/CC</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">22 FEB</td>
+            <td data-label="ETA">07:00</td>
+            <td class="b" data-label="ชื่อเรือ">BW MAGNOLIA</td>
+            <td data-label="Berth">Berth 2</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">169,200</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">163,642</td>
+            <td class="r" data-label="Density">458.95</td>
+            
+            <td data-label="Loading Master">EB/TB</td>
+          </tr>
+          
+          <tr>
+            <td data-label="วันที่">28 FEB</td>
+            <td data-label="ETA">11:00</td>
+            <td class="b" data-label="ชื่อเรือ">LNG SOKOTO</td>
+            <td data-label="Berth">Berth 1</td>
+            
+            <td data-label="Shipper">
+              <img class="tlogo" src="static/img/logo_ptt.png" alt="">
+              PTT
+            </td>
+            <td data-label="ประเภท">
+              
+                <span class="tag tag-spot">Spot</span>
+              
+            </td>
+            <td class="r" data-label="Unloading Quantity">–</td>
+            <td class="r actual" data-label="Actual Unloading Quantity">118,044</td>
+            <td class="r" data-label="Density">451.19</td>
+            
+            <td data-label="Loading Master">TK/CC</td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+    
+      <div class="note">– = เรือที่ยังไม่เข้าเทียบท่า จึงยังไม่มีข้อมูล Unloading Quantity / Density ใน Excel</div>
+    
+  </div>
+  
+
+  <div class="vsearch" id="vsearch">
+    <h2>ค้นหาประวัติเรือรายลำ</h2>
+    <p class="vs-hint">เลือกหรือพิมพ์ชื่อเรือ เพื่อดูว่าเข้าเทียบท่าวันไหนมาแล้วบ้าง พร้อมรายละเอียดแต่ละเที่ยว</p>
+    <div class="vs-bar">
+      <input id="vs-input" list="vs-list" type="search" autocomplete="off"
+             placeholder="พิมพ์ชื่อเรือ เช่น SERI DAYANG">
+      <datalist id="vs-list"></datalist>
+      <button id="vs-clear" type="button">ล้าง</button>
+    </div>
+    <div id="vs-out" class="vs-out"></div>
+  </div>
+
+  <div class="foot">
+    <div class="upd">
+      <div class="t">Update</div>
+      <div class="v">30/11/26 — พบเรือ 9 ลำ</div>
+      
+    </div>
+  </div>
+
+</div>
+
+
+<script>
+// ── ประตูรหัสผ่าน Calendar for Staff ────────────────────────────────────
+(function () {
+  var PW_HASH = '75714cdbe526855e8bf859eec9cdb3210daac6f51da12f142a169152030d975a';
+  var KEY = 'lng-staff-ok';
+  function sha256(s) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+      .then(function (b) {
+        return [].map.call(new Uint8Array(b), function (x) {
+          return x.toString(16).padStart(2, '0');
+        }).join('');
+      });
+  }
+  function unlock() {
+    document.body.classList.remove('locked');
+    var g = document.getElementById('gate');
+    if (g) g.style.display = 'none';
+  }
+  try { if (sessionStorage.getItem(KEY) === '1') unlock(); } catch (e) {}
+  var form = document.getElementById('gate-form');
+  if (form) form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    sha256(document.getElementById('gate-pw').value).then(function (h) {
+      if (h === PW_HASH) {
+        try { sessionStorage.setItem(KEY, '1'); } catch (err) {}
+        unlock();
+      } else {
+        document.getElementById('gate-err').style.display = 'block';
+        document.getElementById('gate-pw').value = '';
+        document.getElementById('gate-pw').focus();
+      }
+    });
+  });
+})();
+</script>
+
+
+<script>
+// ── ปุ่มเลื่อนเดือน ก่อนหน้า / ถัดไป ──────────────────────────────────────
+(function () {
+  var mSel = document.querySelector('select[name=month]');
+  var ySel = document.querySelector('select[name=year]');
+  var prev = document.getElementById('m-prev');
+  var next = document.getElementById('m-next');
+  if (!mSel || !ySel || !prev || !next) return;
+
+  // เว็บ static ลิงก์เป็นไฟล์ (2026-12.html) ส่วนตอนรันบนเครื่องใช้ query string
+  var STATIC = /_go\(\)/.test(mSel.getAttribute('onchange') || '');
+  // ต้องอยู่ในชุดเดิม: หน้า staff ไปหน้า staff ไม่หลุดไปชุดสาธารณะ
+  var PREFIX = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
+  var YEARS = [].map.call(ySel.options, function (o) { return +o.value; });
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // เลื่อนไป d เดือน คืน {y, m} หรือ null ถ้าไม่มีปีนั้นให้ไป
+  function target(d) {
+    var m = +mSel.value + d, y = +ySel.value;
+    if (m < 1)  { m = 12; y -= 1; }
+    if (m > 12) { m = 1;  y += 1; }
+    return YEARS.indexOf(y) < 0 ? null : { y: y, m: m };
+  }
+
+  function go(d) {
+    var t = target(d);
+    if (!t) return;
+    location.href = STATIC ? (PREFIX + t.y + '-' + pad(t.m) + '.html')
+                           : ('?month=' + t.m + '&year=' + t.y);
+  }
+
+  prev.disabled = !target(-1);
+  next.disabled = !target(1);
+  prev.addEventListener('click', function () { go(-1); });
+  next.addEventListener('click', function () { go(1); });
+
+  // กดลูกศรซ้าย/ขวาบนคีย์บอร์ดก็เลื่อนเดือนได้ ถ้าไม่ได้อยู่ในช่องกรอก
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+    if (e.key === 'ArrowLeft')  go(-1);
+    if (e.key === 'ArrowRight') go(1);
+  });
+})();
+</script>
+
+<script>
+(function () {
+  var input = document.getElementById('vs-input');
+  var list  = document.getElementById('vs-list');
+  var out   = document.getElementById('vs-out');
+  var clear = document.getElementById('vs-clear');
+  if (!input) return;
+
+  var DATA = null, loading = false;
+  var PUB = false;   // หน้าสาธารณะ: ซ่อนข้อมูล shipper / เชิงพาณิชย์
+  var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  // หน้าเว็บ static ลิงก์เป็นไฟล์ (2026-08.html) ส่วนตอนรันบนเครื่องใช้ query string
+  var monthSel = document.querySelector('select[name=month]');
+  var STATIC = /_go\(\)/.test((monthSel && monthSel.getAttribute('onchange')) || '');
+
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
+    });
+  }
+  function num(n){
+    return (!n) ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+  function dec(n){ return (!n) ? '–' : Number(n).toFixed(2); }
+  function monthHref(y, m){
+    // อยู่ชุดไหนก็ลิงก์ไปชุดนั้น (สาธารณะ / staff)
+    var prefix = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
+    return STATIC ? (prefix + y + '-' + pad(m) + '.html') : ('?month=' + m + '&year=' + y);
+  }
+
+  function load(then) {
+    if (DATA) { then(); return; }
+    if (loading) return;
+    loading = true;
+    out.innerHTML = '<div class="vs-msg">กำลังโหลดข้อมูลเรือ…</div>';
+    fetch('vessels-staff.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { DATA = j; loading = false; fillList(); then(); })
+      .catch(function () {
+        loading = false;
+        out.innerHTML = '<div class="vs-msg">โหลดข้อมูลเรือไม่สำเร็จ — ลองรีเฟรชหน้าอีกครั้ง</div>';
+      });
+  }
+
+  function fillList() {
+    var count = {};
+    DATA.forEach(function (r) { count[r.v] = (count[r.v] || 0) + 1; });
+    list.innerHTML = Object.keys(count).sort().map(function (n) {
+      return '<option value="' + esc(n) + '">' + count[n] + ' เที่ยว</option>';
+    }).join('');
+  }
+
+  function render(rows, name) {
+    rows.sort(function (a, b) { return (a.y - b.y) || (a.m - b.m) || (a.d - b.d); });
+    var first = rows[0], last = rows[rows.length - 1];
+    var done = rows.filter(function (r) { return r.act; }).length;
+
+    var head = '<div class="vs-sum"><b>' + esc(name) + '</b>' +
+      '<span class="pill">' + rows.length + ' เที่ยว</span>' +
+      (PUB ? '' : '<span class="pill">เข้าเทียบท่าแล้ว ' + done + '</span>') +
+      '<span class="pill">ครั้งแรก ' + first.d + ' ' + MON[first.m - 1] + ' ' + first.y + '</span>' +
+      '<span class="pill">ล่าสุด ' + last.d + ' ' + MON[last.m - 1] + ' ' + last.y + '</span>' +
+      '</div>';
+
+    var body = rows.map(function (r) {
+      var tag = r.nom
+        ? '<span class="tag ' + (r.nom.toLowerCase() === 'lt' ? 'tag-lt' : 'tag-spot') + '">' + esc(r.nom) + '</span>'
+        : '–';
+      var crew = [r.ag, r.sv].filter(Boolean).join(' / ') || '–';
+      return '<tr>' +
+        '<td data-label="วันที่"><a class="mlink" href="' + monthHref(r.y, r.m) + '">' +
+          r.d + ' ' + MON[r.m - 1] + ' ' + r.y + '</a></td>' +
+        '<td data-label="ETA">' + esc(r.eta || '–') + '</td>' +
+        '<td data-label="Berth">Berth ' + r.b + '</td>' +
+        (PUB ? '' :
+          '<td data-label="Shipper">' + esc(r.sh) + '</td>' +
+          '<td data-label="ประเภท">' + tag + '</td>') +
+        '<td data-label="Cargo No.">' + esc(r.t1 || '–') +
+          ((!PUB && r.cust) ? '<br><span style="color:#8a8f99;font-size:.85em">' + esc(r.cust) + '</span>' : '') + '</td>' +
+        (PUB ? '' :
+          '<td class="r" data-label="Unloading Quantity">' + num(r.qty) + '</td>' +
+          '<td class="r actual" data-label="Actual Unloading Quantity">' + num(r.act) + '</td>' +
+          '<td class="r" data-label="Density">' + dec(r.den) + '</td>') +
+        '<td data-label="Loading Master">' + esc(r.lm) + '</td>' +
+        '<td data-label="Agent / Surveyor">' + esc(crew) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    out.innerHTML = head +
+      '<div class="detail"><div class="table-wrap"><table><thead><tr>' +
+      '<th>วันที่</th><th>ETA</th><th>Berth</th>' +
+      (PUB ? '' : '<th>Shipper</th><th>ประเภท</th>') +
+      '<th>Cargo No.</th>' +
+      (PUB ? '' : '<th class="r">Unloading Quantity</th>' +
+                  '<th class="r">Actual Unloading Quantity</th><th class="r">Density</th>') +
+      '<th>LM</th><th>Agent / Surveyor</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+  }
+
+  function show() {
+    var q = input.value.trim().toLowerCase();
+    if (!q) { out.innerHTML = ''; return; }
+
+    var rows = DATA.filter(function (r) { return r.v.toLowerCase() === q; });
+    if (!rows.length) {
+      rows = DATA.filter(function (r) { return r.v.toLowerCase().indexOf(q) >= 0; });
+    }
+    if (!rows.length) {
+      out.innerHTML = '<div class="vs-msg">ไม่พบเรือชื่อ “' + esc(input.value.trim()) + '”</div>';
+      return;
+    }
+
+    // พิมพ์ไม่ครบแล้วตรงหลายลำ — ให้เลือกก่อน
+    var names = [];
+    rows.forEach(function (r) { if (names.indexOf(r.v) < 0) names.push(r.v); });
+    if (names.length > 1) {
+      out.innerHTML = '<div class="vs-msg">ตรงกับเรือ ' + names.length + ' ลำ เลือกลำที่ต้องการ:</div>' +
+        '<div class="vs-sum">' + names.sort().map(function (n) {
+          return '<a class="mlink" href="#" data-pick="' + esc(n) + '" ' +
+                 'style="display:inline-block;margin:3px 14px 3px 0">' + esc(n) + '</a>';
+        }).join('') + '</div>';
+      return;
+    }
+    render(rows, names[0]);
+  }
+
+  out.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-pick]');
+    if (!a) return;
+    e.preventDefault();
+    input.value = a.getAttribute('data-pick');
+    show();
+  });
+
+  var timer;
+  function queue() { clearTimeout(timer); timer = setTimeout(function () { load(show); }, 220); }
+  input.addEventListener('input', queue);
+  input.addEventListener('change', function () { load(show); });
+  input.addEventListener('focus', function () { load(function () {}); });
+  clear.addEventListener('click', function () { input.value = ''; out.innerHTML = ''; input.focus(); });
+})();
+</script>
+
+
+
+<script>
+function _go(){
+  var m = document.querySelector('select[name=month]').value.padStart(2,'0');
+  var y = document.querySelector('select[name=year]').value;
+  location.href = 'staff-' + y + '-' + m + '.html';
+}
+</script>
+</body>
+</html>

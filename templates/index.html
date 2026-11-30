@@ -21,6 +21,31 @@
     flex-wrap: wrap;
   }
   header.topbar h1 { font-size: 1.15rem; font-weight: 600; }
+
+  /* ── ประตูรหัสผ่าน (เฉพาะหน้า Calendar for Staff) ── */
+  #gate {
+    position: fixed; inset: 0; z-index: 50; background: var(--navy);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #gate .box {
+    background: #fff; border-radius: 12px; padding: 30px 28px;
+    width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+  }
+  #gate h1 { font-size: 1.1rem; color: var(--navy); margin-bottom: 4px; }
+  #gate p.sub { font-size: .82rem; color: #777; margin-bottom: 18px; line-height: 1.5; }
+  #gate input {
+    width: 100%; padding: 11px 13px; font-size: 1rem; margin-bottom: 12px;
+    border: 1px solid #ccc; border-radius: 6px;
+  }
+  #gate button {
+    width: 100%; padding: 11px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--red); color: #fff; font-size: .95rem; font-weight: 700;
+  }
+  #gate button:hover { background: #a81818; }
+  #gate .err { color: var(--red); font-size: .85rem; margin-bottom: 10px; display: none; }
+  #gate .back { display: block; text-align: center; margin-top: 14px; font-size: .82rem; color: #888; }
+  body.locked { overflow: hidden; }
+  body.locked > header.topbar, body.locked > .wrap { display: none; }
   .sample-banner {
     background: repeating-linear-gradient(45deg, #b8860b, #b8860b 12px, #a67908 12px, #a67908 24px);
     color: #fff; text-align: center; padding: 9px 14px;
@@ -81,6 +106,10 @@
   .sumrow {
     display: grid;
     grid-template-columns: 160px 105px 105px 105px 1fr;
+  }
+  /* หน้าสาธารณะมีแค่ป้ายกับยอดรวม ไม่ต้องกันที่ให้ LT/Spot/chips */
+  .pubview .sumrow {
+    grid-template-columns: 160px 1fr;
     background: #fff; border: 1px solid #dcdfe6; border-radius: 10px;
     overflow: hidden; align-items: stretch;
   }
@@ -375,11 +404,29 @@
   }
 </style>
 </head>
-<body>
+<body class="{% if pub %}pubview{% else %}locked{% endif %}">
+
+{% if not pub %}
+<div id="gate">
+  <form class="box" id="gate-form">
+    <h1>🔒 Calendar for Staff</h1>
+    <p class="sub">หน้านี้แสดงข้อมูล Shipper และปริมาณ สำหรับผู้ที่มีรหัสผ่านเท่านั้น</p>
+    <div class="err" id="gate-err">รหัสผ่านไม่ถูกต้อง</div>
+    <input type="password" id="gate-pw" placeholder="รหัสผ่าน" autocomplete="current-password" autofocus>
+    <button type="submit">เข้าดูตารางเรือ</button>
+    <a class="back" href="{{ public_href }}">← กลับไปหน้าปฏิทินสาธารณะ</a>
+  </form>
+</div>
+{% endif %}
 
 <header class="topbar">
   <h1>⚓ LNG Vessel Schedule</h1>
-  <a class="dashlink" href="{{ dashboard_href }}">📊 Dashboard</a>
+  {% if pub %}
+    <a class="dashlink" href="{{ staff_href }}">🔒 Calendar for Staff</a>
+  {% else %}
+    <a class="dashlink" href="{{ dashboard_href }}">📊 Dashboard</a>
+    <a class="dashlink" href="{{ public_href }}">ปฏิทินสาธารณะ</a>
+  {% endif %}
   <div class="src">
     {% if excel_name %}
       ไฟล์: <b>{{ excel_name }}</b>{% if file_mtime %} (แก้ไขล่าสุด {{ file_mtime }}){% endif %}
@@ -442,19 +489,21 @@
       <div class="t2">{{ range_label }}</div>
     </div>
     <div class="sr-stat"><div class="n c-navy">{{ total }}</div><div class="l">{{ total_label }}</div></div>
-    <div class="sr-stat"><div class="n c-green">{{ lt }}</div><div class="l">LT</div></div>
-    <div class="sr-stat"><div class="n c-red">{{ spot }}</div><div class="l">Spot</div></div>
-    <div class="sr-chips">
-      {% for s, n in shippers.items() %}
-        <div class="chip">
-          {% if shipper_logos[s] %}
-            <img src="{{ url_for('static', filename='img/logo_' ~ shipper_logos[s] ~ '.png') }}" alt="">
-          {% endif %}
-          <span class="sname">{{ s }}</span>
-          <span class="scount">{{ n }} ลำ</span>
-        </div>
-      {% endfor %}
-    </div>
+    {% if not pub %}
+      <div class="sr-stat"><div class="n c-green">{{ lt }}</div><div class="l">LT</div></div>
+      <div class="sr-stat"><div class="n c-red">{{ spot }}</div><div class="l">Spot</div></div>
+      <div class="sr-chips">
+        {% for s, n in shippers.items() %}
+          <div class="chip">
+            {% if shipper_logos[s] %}
+              <img src="{{ url_for('static', filename='img/logo_' ~ shipper_logos[s] ~ '.png') }}" alt="">
+            {% endif %}
+            <span class="sname">{{ s }}</span>
+            <span class="scount">{{ n }} ลำ</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </div>
   {% endmacro %}
 
@@ -495,7 +544,7 @@
             {% if dvs %}
               <div class="ships {% if dvs|length == 2 %}two{% elif dvs|length > 2 %}many{% endif %}">
                 {% for v in dvs %}
-                  <div class="ship-item" title="{% if v.cargo_t1 %}Cargo No. {{ v.cargo_t1 }} — {% endif %}{% if v.cargo_cust %}{{ v.cargo_cust }} — {% endif %}{{ v.vessel }} — Berth {{ v.berth }} — {{ v.shipper }}{% if v.nom %} ({{ v.nom }}){% endif %}{% if v.qty %} — Qty {{ '{:,.0f}'.format(v.qty) }}{% endif %}{% if v.density %} — Density {{ '%.2f'|format(v.density) }}{% endif %}">
+                  <div class="ship-item" title="{% if v.cargo_t1 %}Cargo No. {{ v.cargo_t1 }} — {% endif %}{% if not pub %}{% if v.cargo_cust %}{{ v.cargo_cust }} — {% endif %}{% endif %}{{ v.vessel }} — Berth {{ v.berth }}{% if not pub %} — {{ v.shipper }}{% if v.nom %} ({{ v.nom }}){% endif %}{% if v.qty %} — Qty {{ '{:,.0f}'.format(v.qty) }}{% endif %}{% if v.density %} — Density {{ '%.2f'|format(v.density) }}{% endif %}{% endif %}">
                     {% if v.agent or v.surveyor %}
                       <div class="crew">
                         {% if v.agent %}<span class="agent">{{ v.agent }}</span>{% endif %}
@@ -505,12 +554,13 @@
                     {% if v.cargo_t1 or v.cargo_cust %}
                       <div class="cargo">
                         {% if v.cargo_t1 %}<span class="c-t1">{{ v.cargo_t1 }}</span>{% endif %}
-                        {% if v.cargo_cust %}<span class="c-cust">{{ v.cargo_cust }}</span>{% endif %}
+                        {# รหัส Customer ขึ้นต้นด้วยชื่อ shipper (เช่น PTT921-66) จึงไม่โชว์หน้าสาธารณะ #}
+                        {% if v.cargo_cust and not pub %}<span class="c-cust">{{ v.cargo_cust }}</span>{% endif %}
                       </div>
                     {% endif %}
                     <div class="shipbox">
                       <img class="ship" src="{{ url_for('static', filename='img/ship_berth' ~ v.berth ~ '.png') }}" alt="Berth {{ v.berth }}">
-                      {% if v.logo %}
+                      {% if v.logo and not pub %}
                         <img class="logo" src="{{ url_for('static', filename='img/logo_' ~ v.logo ~ '.png') }}" alt="{{ v.shipper }}">
                       {% endif %}
                     </div>
@@ -542,9 +592,12 @@
       <table>
         <thead>
           <tr>
-            <th>วันที่</th><th>ETA</th><th>ชื่อเรือ</th><th>Berth</th><th>Shipper</th>
-            <th>ประเภท</th><th class="r">Unloading Quantity</th>
-            <th class="r">Actual Unloading Quantity</th><th class="r">Density</th><th>LM</th>
+            <th>วันที่</th><th>ETA</th><th>ชื่อเรือ</th><th>Berth</th>
+            {% if not pub %}
+              <th>Shipper</th><th>ประเภท</th><th class="r">Unloading Quantity</th>
+              <th class="r">Actual Unloading Quantity</th><th class="r">Density</th>
+            {% endif %}
+            <th>LM</th>
           </tr>
         </thead>
         <tbody>
@@ -554,6 +607,7 @@
             <td data-label="ETA">{{ v.eta or '–' }}</td>
             <td class="b" data-label="ชื่อเรือ">{{ v.vessel }}</td>
             <td data-label="Berth">Berth {{ v.berth }}</td>
+            {% if not pub %}
             <td data-label="Shipper">
               {% if v.logo %}<img class="tlogo" src="{{ url_for('static', filename='img/logo_' ~ v.logo ~ '.png') }}" alt="">{% endif %}
               {{ v.shipper }}
@@ -566,13 +620,16 @@
             <td class="r" data-label="Unloading Quantity">{{ '{:,.0f}'.format(v.qty) if v.qty else '–' }}</td>
             <td class="r actual" data-label="Actual Unloading Quantity">{{ '{:,.0f}'.format(v.qty_actual) if v.qty_actual else '–' }}</td>
             <td class="r" data-label="Density">{{ '%.2f'|format(v.density) if v.density else '–' }}</td>
+            {% endif %}
             <td data-label="Loading Master">{{ v.lm1 }}/{{ v.lm2 }}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <div class="note">– = เรือที่ยังไม่เข้าเทียบท่า จึงยังไม่มีข้อมูล Unloading Quantity / Density ใน Excel</div>
+    {% if not pub %}
+      <div class="note">– = เรือที่ยังไม่เข้าเทียบท่า จึงยังไม่มีข้อมูล Unloading Quantity / Density ใน Excel</div>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -600,6 +657,44 @@
 
 </div>
 
+{% if not pub %}
+<script>
+// ── ประตูรหัสผ่าน Calendar for Staff ────────────────────────────────────
+(function () {
+  var PW_HASH = '75714cdbe526855e8bf859eec9cdb3210daac6f51da12f142a169152030d975a';
+  var KEY = 'lng-staff-ok';
+  function sha256(s) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+      .then(function (b) {
+        return [].map.call(new Uint8Array(b), function (x) {
+          return x.toString(16).padStart(2, '0');
+        }).join('');
+      });
+  }
+  function unlock() {
+    document.body.classList.remove('locked');
+    var g = document.getElementById('gate');
+    if (g) g.style.display = 'none';
+  }
+  try { if (sessionStorage.getItem(KEY) === '1') unlock(); } catch (e) {}
+  var form = document.getElementById('gate-form');
+  if (form) form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    sha256(document.getElementById('gate-pw').value).then(function (h) {
+      if (h === PW_HASH) {
+        try { sessionStorage.setItem(KEY, '1'); } catch (err) {}
+        unlock();
+      } else {
+        document.getElementById('gate-err').style.display = 'block';
+        document.getElementById('gate-pw').value = '';
+        document.getElementById('gate-pw').focus();
+      }
+    });
+  });
+})();
+</script>
+{% endif %}
+
 <script>
 // ── ปุ่มเลื่อนเดือน ก่อนหน้า / ถัดไป ──────────────────────────────────────
 (function () {
@@ -611,6 +706,8 @@
 
   // เว็บ static ลิงก์เป็นไฟล์ (2026-12.html) ส่วนตอนรันบนเครื่องใช้ query string
   var STATIC = /_go\(\)/.test(mSel.getAttribute('onchange') || '');
+  // ต้องอยู่ในชุดเดิม: หน้า staff ไปหน้า staff ไม่หลุดไปชุดสาธารณะ
+  var PREFIX = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
   var YEARS = [].map.call(ySel.options, function (o) { return +o.value; });
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -626,7 +723,7 @@
   function go(d) {
     var t = target(d);
     if (!t) return;
-    location.href = STATIC ? (t.y + '-' + pad(t.m) + '.html')
+    location.href = STATIC ? (PREFIX + t.y + '-' + pad(t.m) + '.html')
                            : ('?month=' + t.m + '&year=' + t.y);
   }
 
@@ -655,6 +752,7 @@
   if (!input) return;
 
   var DATA = null, loading = false;
+  var PUB = {{ 'true' if pub else 'false' }};   // หน้าสาธารณะ: ซ่อนข้อมูล shipper / เชิงพาณิชย์
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
   // หน้าเว็บ static ลิงก์เป็นไฟล์ (2026-08.html) ส่วนตอนรันบนเครื่องใช้ query string
@@ -672,7 +770,9 @@
   }
   function dec(n){ return (!n) ? '–' : Number(n).toFixed(2); }
   function monthHref(y, m){
-    return STATIC ? (y + '-' + pad(m) + '.html') : ('?month=' + m + '&year=' + y);
+    // อยู่ชุดไหนก็ลิงก์ไปชุดนั้น (สาธารณะ / staff)
+    var prefix = /^staff-/.test(location.pathname.split('/').pop()) ? 'staff-' : '';
+    return STATIC ? (prefix + y + '-' + pad(m) + '.html') : ('?month=' + m + '&year=' + y);
   }
 
   function load(then) {
@@ -680,7 +780,7 @@
     if (loading) return;
     loading = true;
     out.innerHTML = '<div class="vs-msg">กำลังโหลดข้อมูลเรือ…</div>';
-    fetch('vessels.json', { cache: 'no-cache' })
+    fetch('{{ vessels_json }}', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) { DATA = j; loading = false; fillList(); then(); })
       .catch(function () {
@@ -704,7 +804,7 @@
 
     var head = '<div class="vs-sum"><b>' + esc(name) + '</b>' +
       '<span class="pill">' + rows.length + ' เที่ยว</span>' +
-      '<span class="pill">เข้าเทียบท่าแล้ว ' + done + '</span>' +
+      (PUB ? '' : '<span class="pill">เข้าเทียบท่าแล้ว ' + done + '</span>') +
       '<span class="pill">ครั้งแรก ' + first.d + ' ' + MON[first.m - 1] + ' ' + first.y + '</span>' +
       '<span class="pill">ล่าสุด ' + last.d + ' ' + MON[last.m - 1] + ' ' + last.y + '</span>' +
       '</div>';
@@ -719,13 +819,15 @@
           r.d + ' ' + MON[r.m - 1] + ' ' + r.y + '</a></td>' +
         '<td data-label="ETA">' + esc(r.eta || '–') + '</td>' +
         '<td data-label="Berth">Berth ' + r.b + '</td>' +
-        '<td data-label="Shipper">' + esc(r.sh) + '</td>' +
-        '<td data-label="ประเภท">' + tag + '</td>' +
+        (PUB ? '' :
+          '<td data-label="Shipper">' + esc(r.sh) + '</td>' +
+          '<td data-label="ประเภท">' + tag + '</td>') +
         '<td data-label="Cargo No.">' + esc(r.t1 || '–') +
-          (r.cust ? '<br><span style="color:#8a8f99;font-size:.85em">' + esc(r.cust) + '</span>' : '') + '</td>' +
-        '<td class="r" data-label="Unloading Quantity">' + num(r.qty) + '</td>' +
-        '<td class="r actual" data-label="Actual Unloading Quantity">' + num(r.act) + '</td>' +
-        '<td class="r" data-label="Density">' + dec(r.den) + '</td>' +
+          ((!PUB && r.cust) ? '<br><span style="color:#8a8f99;font-size:.85em">' + esc(r.cust) + '</span>' : '') + '</td>' +
+        (PUB ? '' :
+          '<td class="r" data-label="Unloading Quantity">' + num(r.qty) + '</td>' +
+          '<td class="r actual" data-label="Actual Unloading Quantity">' + num(r.act) + '</td>' +
+          '<td class="r" data-label="Density">' + dec(r.den) + '</td>') +
         '<td data-label="Loading Master">' + esc(r.lm) + '</td>' +
         '<td data-label="Agent / Surveyor">' + esc(crew) + '</td>' +
       '</tr>';
@@ -733,9 +835,11 @@
 
     out.innerHTML = head +
       '<div class="detail"><div class="table-wrap"><table><thead><tr>' +
-      '<th>วันที่</th><th>ETA</th><th>Berth</th><th>Shipper</th><th>ประเภท</th>' +
-      '<th>Cargo No.</th><th class="r">Unloading Quantity</th>' +
-      '<th class="r">Actual Unloading Quantity</th><th class="r">Density</th>' +
+      '<th>วันที่</th><th>ETA</th><th>Berth</th>' +
+      (PUB ? '' : '<th>Shipper</th><th>ประเภท</th>') +
+      '<th>Cargo No.</th>' +
+      (PUB ? '' : '<th class="r">Unloading Quantity</th>' +
+                  '<th class="r">Actual Unloading Quantity</th><th class="r">Density</th>') +
       '<th>LM</th><th>Agent / Surveyor</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
   }

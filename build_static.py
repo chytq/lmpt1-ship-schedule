@@ -26,30 +26,35 @@ NAV_JS = """
 function _go(){
   var m = document.querySelector('select[name=month]').value.padStart(2,'0');
   var y = document.querySelector('select[name=year]').value;
-  location.href = y + '-' + m + '.html';
+  location.href = '%PREFIX%' + y + '-' + m + '.html';
 }
 </script>
 """
 
 
-def to_static(html, built_years):
-    """แปลง HTML จาก Flask ให้ทำงานได้แบบไฟล์ล้วน"""
+def to_static(html, built_years, prefix=""):
+    """แปลง HTML จาก Flask ให้ทำงานได้แบบไฟล์ล้วน
+
+    prefix คือคำนำหน้าชื่อไฟล์ของชุดนั้น ("" = สาธารณะ, "staff-" = หน้าพนักงาน)
+    """
     # 1) dropdown เปลี่ยนหน้าด้วย JS แทน form submit
     html = html.replace('onchange="this.form.submit()"', 'onchange="_go()"')
     # 2) path รูปภาพ: /static/img/x.png -> static/img/x.png (relative)
     html = html.replace('"/static/', '"static/')
     # 3) เอา auto-reload ทุก 5 นาทีออก (static ไม่มีอะไรให้ reload)
     html = re.sub(r"<script>\s*//[^\n]*\n\s*setTimeout.*?</script>", "", html, flags=re.S)
-    # 4) ลิงก์ Dashboard: route /dashboard -> ไฟล์ dashboard.html
+    # 4) route -> ชื่อไฟล์
     html = html.replace('href="/dashboard"', 'href="dashboard.html"')
+    html = html.replace('href="/staff"', 'href="staff.html"')
+    html = html.replace('href="/"', 'href="index.html"')
     # 5) ตัดปีที่ไม่ได้ build ออกจาก dropdown — ไม่งั้นเลือกแล้วเจอ 404
     ok = {str(y) for y in built_years}
     html = re.sub(
         r'\s*<option value="(\d{4})"[^>]*>\s*\d{4}\s*</option>',
         lambda m: m.group(0) if m.group(1) in ok else "",
         html)
-    # 5) ใส่ JS นำทาง
-    html = html.replace("</body>", NAV_JS + "</body>")
+    # 6) ใส่ JS นำทาง (ให้ไปไฟล์ชุดเดียวกับหน้าที่กำลังดูอยู่)
+    html = html.replace("</body>", NAV_JS.replace("%PREFIX%", prefix) + "</body>")
     return html
 
 
@@ -136,21 +141,24 @@ def build(years):
     # ── render ทุกหน้าเก็บในหน่วยความจำก่อน ยังไม่แตะไฟล์เดิมเลย ──
     # ถ้ามีหน้าไหนพัง จะ raise ออกไปโดยที่เว็บของเดิมยังอยู่ครบ
     # (เคยพลาดมาแล้ว: ลบไฟล์เก่าก่อน render พอ render พังเลยเหลือโฟลเดอร์ว่าง)
+    # สร้างสองชุด: สาธารณะ (ไม่มี shipper) และ staff (เต็ม, ล็อกรหัส)
     rendered = {}
     with app.test_client() as c:
-        for year in years:
-            for month in range(1, 13):
-                r = c.get(f"/?month={month}&year={year}")
-                if r.status_code != 200:
-                    raise SampleDataRefused(
-                        f"หน้า {year}-{month:02d} ตอบ HTTP {r.status_code} — ยกเลิกทั้งชุด")
-                html = r.get_data(as_text=True)
-                if '<div class="error">' in html:
-                    raise SampleDataRefused(
-                        f"หน้า {year}-{month:02d} มี error อยู่ในหน้า — ยกเลิกทั้งชุด\n"
-                        "     ไม่ปล่อยหน้าที่มี error ขึ้นเว็บสาธารณะ")
-                rendered[f"{year}-{month:02d}.html"] = to_static(html, years)
-            print(f"  {year}: สร้าง 12 เดือน")
+        for route, prefix, label in (("/", "", "สาธารณะ"), ("/staff", "staff-", "staff")):
+            for year in years:
+                for month in range(1, 13):
+                    r = c.get(f"{route}?month={month}&year={year}")
+                    name = f"{prefix}{year}-{month:02d}.html"
+                    if r.status_code != 200:
+                        raise SampleDataRefused(
+                            f"หน้า {name} ตอบ HTTP {r.status_code} — ยกเลิกทั้งชุด")
+                    html = r.get_data(as_text=True)
+                    if '<div class="error">' in html:
+                        raise SampleDataRefused(
+                            f"หน้า {name} มี error อยู่ในหน้า — ยกเลิกทั้งชุด\n"
+                            "     ไม่ปล่อยหน้าที่มี error ขึ้นเว็บสาธารณะ")
+                    rendered[name] = to_static(html, years, prefix)
+            print(f"  {label}: สร้าง {len(years) * 12} หน้า")
 
     # ── ถึงตรงนี้แปลว่าทุกหน้าดีหมดแล้ว ค่อยเขียนทับของเดิม ──
     DIST.mkdir(exist_ok=True)
@@ -164,14 +172,28 @@ def build(years):
         pages += 1
 
     ly, lm = pick_landing(years)
-    landing = f"{ly}-{lm:02d}.html"
-    print(f"  หน้าแรกชี้ไปที่: {landing}")
-    # หน้าแรกเลือกเดือนตอน "เปิดหน้า" ไม่ใช่ตอน build
-    # ถ้าฝังเดือนไว้ตายตัว พอไฟล์ Excel ไม่ถูกแก้หลายวันจนเรือหมดเดือน
-    # หน้าแรกจะค้างอยู่เดือนเก่า เพราะไม่มีการ build ใหม่
-    # ค่า landing ที่ build ไว้ใช้เป็นตัวสำรองกรณีโหลด vessels.json ไม่ได้
+    print(f"  หน้าแรกชี้ไปที่: {ly}-{lm:02d}")
     years_js = ",".join(str(y) for y in sorted(years))
-    (DIST / "index.html").write_text(f"""<!doctype html>
+    for fname, prefix in (("index.html", ""), ("staff.html", "staff-")):
+        write_landing(fname, prefix, f"{prefix}{ly}-{lm:02d}.html", years_js)
+
+    write_extras(years)
+    size_mb = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file()) / 1024 / 1024
+    print()
+    print(f"เสร็จ — {pages} หน้า, รวม {size_mb:.1f} MB")
+    print(f"อยู่ที่: {DIST}")
+    print()
+    print("อัปเดตเว็บ:  git add -A  &&  git commit -m \"update schedule\"  &&  git push")
+
+
+def write_landing(fname, prefix, landing, years_js):
+    """หน้าเปลี่ยนทางที่เลือกเดือนตอน "เปิดหน้า" ไม่ใช่ตอน build
+
+    ถ้าฝังเดือนไว้ตายตัว พอไฟล์ Excel ไม่ถูกแก้หลายวันจนเรือหมดเดือน
+    หน้าแรกจะค้างอยู่เดือนเก่า เพราะไม่มีการ build ใหม่
+    ค่า landing ที่ build ไว้ใช้เป็นตัวสำรองกรณีโหลด vessels.json ไม่ได้
+    """
+    (DIST / fname).write_text(f"""<!doctype html>
 <html lang="th"><head><meta charset="utf-8">
 <title>LNG Vessel Schedule</title>
 <link rel="icon" href="static/img/ship_berth1.png">
@@ -188,6 +210,7 @@ def build(years):
 <script>
 (function () {{
   var BUILT = '{landing}';                 // เดือนที่คำนวณไว้ตอน build (ตัวสำรอง)
+  var PREFIX = '{prefix}';
   var YEARS = [{years_js}];
   function go(href) {{ location.replace(href); }}
   function pad(n) {{ return (n < 10 ? '0' : '') + n; }}
@@ -207,13 +230,15 @@ def build(years):
         if (d >= t && (!best || d < best.d)) best = {{ d: d, y: v.y, m: v.m }};
       }});
       done = true; clearTimeout(timer);
-      go(best ? best.y + '-' + pad(best.m) + '.html' : BUILT);
+      go(best ? PREFIX + best.y + '-' + pad(best.m) + '.html' : BUILT);
     }})
     .catch(function () {{ if (!done) {{ done = true; clearTimeout(timer); go(BUILT); }} }});
 }})();
 </script>
 </body></html>""", encoding="utf-8")
 
+
+def write_extras(years):
     # หน้า Dashboard (ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์)
     with app.test_client() as c:
         r = c.get("/dashboard")
@@ -225,23 +250,18 @@ def build(years):
         (DIST / "dashboard.html").write_text(dash, encoding="utf-8")
     print("  dashboard.html: สร้างแล้ว")
 
-    # ข้อมูลเรือทุกลำ สำหรับช่องค้นหาเรือในหน้าเว็บ (โหลดด้วย JS)
+    # ข้อมูลเรือ 2 ชุด: สาธารณะ (ไม่มี shipper) และ staff (เต็ม)
     import app as _app
-    payload = _app.vessels_payload(years)
-    (DIST / "vessels.json").write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8")
-    print(f"  vessels.json: {len(payload)} รายการ")
+    for fname, is_pub in (("vessels.json", True), ("vessels-staff.json", False)):
+        payload = _app.vessels_payload(years, public=is_pub)
+        (DIST / fname).write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8")
+        print(f"  {fname}: {len(payload)} รายการ"
+              + ("  (ตัด shipper/ปริมาณออก)" if is_pub else ""))
 
     # GitHub Pages จะข้ามไฟล์/โฟลเดอร์ที่ขึ้นต้นด้วย _ ถ้าไม่มีไฟล์นี้
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
-
-    size_mb = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file()) / 1024 / 1024
-    print()
-    print(f"เสร็จ — {pages} หน้า, รวม {size_mb:.1f} MB")
-    print(f"อยู่ที่: {DIST}")
-    print()
-    print("อัปเดตเว็บ:  git add -A  &&  git commit -m \"update schedule\"  &&  git push")
 
 
 def default_years():

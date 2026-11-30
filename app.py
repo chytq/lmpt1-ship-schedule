@@ -254,6 +254,16 @@ def get_period():
 
 @app.route("/")
 def index():
+    return _calendar_page(pub=True)
+
+
+@app.route("/staff")
+def staff():
+    # หน้าเต็ม (มี shipper/ปริมาณ) ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์
+    return _calendar_page(pub=False)
+
+
+def _calendar_page(pub):
     month, year, sheet = get_period()
     excel, source_kind = excel_source()
     ytd_vessels, skipped_all, error = [], [], None
@@ -313,16 +323,22 @@ def index():
         excel_name=excel.name if excel else None,
         is_sample=(source_kind == "sample"),
         dashboard_href=url_for("dashboard"),
+        staff_href=url_for("staff"),
+        public_href=url_for("index"),
         holidays=holidays_for(year, month),
+        pub=pub,
+        vessels_json=("vessels.json" if pub else "vessels-staff.json"),
         file_mtime=file_mtime,
         today=datetime.now(),
     )
 
 
 # ─── ADMIN: อัปเดตไฟล์ Excel ────────────────────────────────────────────────
-def vessels_payload(years):
+def vessels_payload(years, public=False):
     """ข้อมูลเรือทุกลำทุกเดือนของปีที่ระบุ สำหรับหน้าค้นหาเรือ
 
+    public=True ตัดข้อมูล shipper และเชิงพาณิชย์ออกหมด รวมรหัส Customer
+    Cargo No. ที่ขึ้นต้นด้วยชื่อ shipper (เช่น PTT921-66/2026)
     ใช้ key สั้น ๆ เพราะไฟล์นี้ถูกโหลดลงเบราว์เซอร์ทั้งก้อน
     """
     excel = find_excel()
@@ -335,15 +351,19 @@ def vessels_payload(years):
         except Exception:
             continue
         for v in vessels:
-            out.append({
+            row = {
                 "y": y, "m": v["month"], "d": v["day"],
-                "v": v["vessel"], "b": v["berth"], "sh": v["shipper"],
-                "nom": v["nom"], "eta": v["eta"],
-                "t1": v["cargo_t1"], "cust": v["cargo_cust"],
-                "qty": v["qty"], "act": v["qty_actual"], "den": v["density"],
+                "v": v["vessel"], "b": v["berth"], "eta": v["eta"],
+                "t1": v["cargo_t1"],
                 "lm": f"{v['lm1']}/{v['lm2']}",
                 "ag": v["agent"], "sv": v["surveyor"],
-            })
+            }
+            if not public:
+                row.update({
+                    "sh": v["shipper"], "nom": v["nom"], "cust": v["cargo_cust"],
+                    "qty": v["qty"], "act": v["qty_actual"], "den": v["density"],
+                })
+            out.append(row)
     return out
 
 
@@ -355,9 +375,15 @@ def dashboard():
 
 @app.route("/vessels.json")
 def vessels_json():
+    """ชุดสาธารณะ — ไม่มี shipper / ปริมาณ / density"""
     excel = find_excel()
-    years = year_choices(excel, DEFAULT_SHEET)
-    return jsonify(vessels_payload(years))
+    return jsonify(vessels_payload(year_choices(excel, DEFAULT_SHEET), public=True))
+
+
+@app.route("/vessels-staff.json")
+def vessels_staff_json():
+    excel = find_excel()
+    return jsonify(vessels_payload(year_choices(excel, DEFAULT_SHEET)))
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
