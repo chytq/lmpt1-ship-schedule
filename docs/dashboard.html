@@ -284,7 +284,8 @@
   function start() {
     if (started) return;
     started = true;
-    fetch('vessels.json', { cache: 'no-cache' })
+    // ใช้ชุด staff เพราะต้องมี shipper / LT / Spot — หน้านี้ล็อกรหัสอยู่แล้ว
+    fetch('vessels-staff.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) { DATA = j; initYears(); draw(); })
       .catch(function () {
