@@ -44,11 +44,20 @@
   .controls form { display: flex !important; gap: 10px; flex-wrap: wrap; align-items: center; }
   .controls form label { font-size: .85rem; color: #555; }
   .controls form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: .9rem; background: #fff; cursor: pointer; }
-  .controls form button { display: none !important; }
   .controls label:has(input[type=text]),
-  .controls input[type=text],
-  .controls button:not(form button) { display: none !important; }
+  .controls input[type=text] { display: none !important; }
   .upload-form { display: none !important; }
+
+  /* ปุ่มเลื่อนเดือน ก่อน/ถัดไป */
+  .navbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; flex: none;
+    border: 1px solid #ccc; border-radius: 6px; background: #fff;
+    color: var(--navy); cursor: pointer;
+  }
+  .navbtn:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .navbtn:disabled { opacity: .3; cursor: default; }
+  .navbtn svg { width: 16px; height: 16px; display: block; }
   .btn {
     padding: 7px 14px; border: 0; border-radius: 5px; cursor: pointer;
     font-size: .88rem; font-weight: 600; text-decoration: none;
@@ -260,6 +269,15 @@
     body { -webkit-text-size-adjust: 100%; }
     .wrap { padding: 10px 12px 32px; }
     header.topbar { padding: 10px 14px; }
+
+    /* แถวเลือกเดือน: บีบให้อยู่บรรทัดเดียว ปุ่มใหญ่ขึ้นให้นิ้วกดง่าย */
+    .controls { padding: 8px 10px; }
+    .controls form { flex-wrap: nowrap !important; gap: 6px; width: 100%; }
+    .controls form label { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .controls form label:first-of-type { flex: 1 1 auto; min-width: 0; }
+    .controls form select { min-width: 0; max-width: 100%; }
+    .navbtn { width: 38px; height: 38px; }
+    .navbtn svg { width: 18px; height: 18px; }
     header.topbar .src { margin-left: 0; width: 100%; font-size: .72rem; }
 
     /* แถบสรุป: ป้ายเต็มแถว ตัวเลข 3 ช่อง chip ลงมาข้างล่าง */
@@ -376,6 +394,12 @@
 
   <div class="controls">
     <form method="get" action="/" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="navbtn" id="m-prev" title="เดือนก่อนหน้า" aria-label="เดือนก่อนหน้า">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 5 8 12 15 19"/>
+        </svg>
+      </button>
       <label>เดือน
         <select name="month" onchange="_go()">
           
@@ -420,6 +444,12 @@
           
         </select>
       </label>
+      <button type="button" class="navbtn" id="m-next" title="เดือนถัดไป" aria-label="เดือนถัดไป">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 5 16 12 9 19"/>
+        </svg>
+      </button>
       <input type="hidden" name="sheet" value="Sheet1">
     </form>
   </div>
@@ -1223,6 +1253,52 @@
   </div>
 
 </div>
+
+<script>
+// ── ปุ่มเลื่อนเดือน ก่อนหน้า / ถัดไป ──────────────────────────────────────
+(function () {
+  var mSel = document.querySelector('select[name=month]');
+  var ySel = document.querySelector('select[name=year]');
+  var prev = document.getElementById('m-prev');
+  var next = document.getElementById('m-next');
+  if (!mSel || !ySel || !prev || !next) return;
+
+  // เว็บ static ลิงก์เป็นไฟล์ (2026-12.html) ส่วนตอนรันบนเครื่องใช้ query string
+  var STATIC = /_go\(\)/.test(mSel.getAttribute('onchange') || '');
+  var YEARS = [].map.call(ySel.options, function (o) { return +o.value; });
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // เลื่อนไป d เดือน คืน {y, m} หรือ null ถ้าไม่มีปีนั้นให้ไป
+  function target(d) {
+    var m = +mSel.value + d, y = +ySel.value;
+    if (m < 1)  { m = 12; y -= 1; }
+    if (m > 12) { m = 1;  y += 1; }
+    return YEARS.indexOf(y) < 0 ? null : { y: y, m: m };
+  }
+
+  function go(d) {
+    var t = target(d);
+    if (!t) return;
+    location.href = STATIC ? (t.y + '-' + pad(t.m) + '.html')
+                           : ('?month=' + t.m + '&year=' + t.y);
+  }
+
+  prev.disabled = !target(-1);
+  next.disabled = !target(1);
+  prev.addEventListener('click', function () { go(-1); });
+  next.addEventListener('click', function () { go(1); });
+
+  // กดลูกศรซ้าย/ขวาบนคีย์บอร์ดก็เลื่อนเดือนได้ ถ้าไม่ได้อยู่ในช่องกรอก
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+    if (e.key === 'ArrowLeft')  go(-1);
+    if (e.key === 'ArrowRight') go(1);
+  });
+})();
+</script>
 
 <script>
 (function () {
