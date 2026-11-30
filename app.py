@@ -4,6 +4,7 @@ LNG Vessel Schedule — Web App
 เครื่องอื่นในวงเดียวกันเปิดได้ที่  http://<IP เครื่องนี้>:5000
 """
 import io
+import json
 import os
 import secrets
 from calendar import month_name, Calendar
@@ -173,6 +174,41 @@ def year_choices(excel, sheet):
     return _years_cache[key]
 
 
+HOLIDAY_FILE = BASE_DIR / "holidays.json"
+_holiday_cache: dict = {}
+
+
+def holidays_for(year, month):
+    """{วันที่: ชื่อวันหยุด} ของเดือนนั้น — ว่างถ้าไม่มีข้อมูลปีนั้น
+
+    อ่านจาก holidays.json และ cache ตาม mtime จะได้แก้ไฟล์แล้วเห็นผลทันที
+    โดยไม่ต้องรีสตาร์ท
+    """
+    try:
+        key = HOLIDAY_FILE.stat().st_mtime
+    except OSError:
+        return {}
+    if _holiday_cache.get("key") != key:
+        try:
+            raw = json.loads(HOLIDAY_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+        _holiday_cache.clear()
+        _holiday_cache["key"] = key
+        _holiday_cache["data"] = raw
+
+    year_map = (_holiday_cache.get("data") or {}).get(str(year)) or {}
+    out = {}
+    for k, name in year_map.items():
+        try:
+            m, d = (int(x) for x in str(k).split("-"))
+        except ValueError:
+            continue
+        if m == month:
+            out[d] = name
+    return out
+
+
 def next_vessel_period():
     """(ปี, เดือน) ของเรือลำถัดไปที่ยังไม่ถึงวัน
 
@@ -277,6 +313,7 @@ def index():
         excel_name=excel.name if excel else None,
         is_sample=(source_kind == "sample"),
         dashboard_href=url_for("dashboard"),
+        holidays=holidays_for(year, month),
         file_mtime=file_mtime,
         today=datetime.now(),
     )
