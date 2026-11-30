@@ -166,12 +166,53 @@ def build(years):
     ly, lm = pick_landing(years)
     landing = f"{ly}-{lm:02d}.html"
     print(f"  หน้าแรกชี้ไปที่: {landing}")
-    (DIST / "index.html").write_text(
-        f'<!doctype html><meta charset="utf-8">'
-        f'<meta http-equiv="refresh" content="0; url={landing}">'
-        f'<title>LNG Vessel Schedule</title>'
-        f'<p>กำลังเปิด… <a href="{landing}">คลิกที่นี่ถ้าไม่เด้งอัตโนมัติ</a></p>',
-        encoding="utf-8")
+    # หน้าแรกเลือกเดือนตอน "เปิดหน้า" ไม่ใช่ตอน build
+    # ถ้าฝังเดือนไว้ตายตัว พอไฟล์ Excel ไม่ถูกแก้หลายวันจนเรือหมดเดือน
+    # หน้าแรกจะค้างอยู่เดือนเก่า เพราะไม่มีการ build ใหม่
+    # ค่า landing ที่ build ไว้ใช้เป็นตัวสำรองกรณีโหลด vessels.json ไม่ได้
+    years_js = ",".join(str(y) for y in sorted(years))
+    (DIST / "index.html").write_text(f"""<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>LNG Vessel Schedule</title>
+<link rel="icon" href="static/img/ship_berth1.png">
+<link rel="stylesheet" href="static/fonts.css">
+<noscript><meta http-equiv="refresh" content="0; url={landing}"></noscript>
+<style>
+  body {{ font-family: var(--font-ui); background:#F0F2F5; color:#555;
+         display:flex; align-items:center; justify-content:center;
+         height:100vh; margin:0; font-size:.95rem; }}
+  a {{ color:#1A2340; }}
+</style></head>
+<body>
+<p>กำลังเปิดตารางเรือ… <a id="fb" href="{landing}">คลิกที่นี่ถ้าไม่เด้งอัตโนมัติ</a></p>
+<script>
+(function () {{
+  var BUILT = '{landing}';                 // เดือนที่คำนวณไว้ตอน build (ตัวสำรอง)
+  var YEARS = [{years_js}];
+  function go(href) {{ location.replace(href); }}
+  function pad(n) {{ return (n < 10 ? '0' : '') + n; }}
+
+  var done = false;
+  var timer = setTimeout(function () {{ if (!done) {{ done = true; go(BUILT); }} }}, 2500);
+
+  fetch('vessels.json', {{ cache: 'no-cache' }})
+    .then(function (r) {{ if (!r.ok) throw 0; return r.json(); }})
+    .then(function (rows) {{
+      if (done) return;
+      var t = new Date(); t.setHours(0, 0, 0, 0);
+      var best = null;
+      rows.forEach(function (v) {{
+        if (YEARS.indexOf(v.y) < 0) return;
+        var d = new Date(v.y, v.m - 1, v.d);
+        if (d >= t && (!best || d < best.d)) best = {{ d: d, y: v.y, m: v.m }};
+      }});
+      done = true; clearTimeout(timer);
+      go(best ? best.y + '-' + pad(best.m) + '.html' : BUILT);
+    }})
+    .catch(function () {{ if (!done) {{ done = true; clearTimeout(timer); go(BUILT); }} }});
+}})();
+</script>
+</body></html>""", encoding="utf-8")
 
     # หน้า Dashboard (ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์)
     with app.test_client() as c:

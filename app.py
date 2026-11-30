@@ -7,7 +7,7 @@ import io
 import os
 import secrets
 from calendar import month_name, Calendar
-from datetime import datetime
+from datetime import date, datetime
 from functools import wraps
 from pathlib import Path
 
@@ -173,12 +173,44 @@ def year_choices(excel, sheet):
     return _years_cache[key]
 
 
+def next_vessel_period():
+    """(ปี, เดือน) ของเรือลำถัดไปที่ยังไม่ถึงวัน
+
+    ใช้เป็นเดือนตั้งต้นของหน้าเว็บ พอเรือลำสุดท้ายของเดือนผ่านไปแล้ว
+    หน้าแรกจะข้ามไปเดือนถัดไปเอง ถ้าไม่เหลือเรือข้างหน้าคืน None
+    """
+    now = datetime.now()
+    today = now.date()
+    excel = find_excel()
+    if excel is None:
+        return None
+    for y in [y for y in year_choices(excel, DEFAULT_SHEET) if y >= now.year]:
+        try:
+            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13))
+        except Exception:
+            return None
+        for v in vessels:                      # เรียงตาม (เดือน, วัน) มาแล้ว
+            try:
+                d = date(y, v["month"], v["day"])
+            except ValueError:
+                continue
+            if d >= today:
+                return y, v["month"]
+    return None
+
+
 def get_period():
     now = datetime.now()
-    try: month = int(request.args.get("month", now.month))
-    except ValueError: month = now.month
-    try: year = int(request.args.get("year", now.year))
-    except ValueError: year = now.year
+    # ไม่ได้ระบุเดือน/ปีมา -> ใช้เดือนของเรือลำถัดไป ไม่ใช่เดือนปัจจุบันตรง ๆ
+    nxt = None
+    if "month" not in request.args and "year" not in request.args:
+        nxt = next_vessel_period()
+    dy, dm = nxt if nxt else (now.year, now.month)
+
+    try: month = int(request.args.get("month", dm))
+    except ValueError: month = dm
+    try: year = int(request.args.get("year", dy))
+    except ValueError: year = dy
     month = min(max(month, 1), 12)
     sheet = (request.args.get("sheet") or DEFAULT_SHEET).strip() or DEFAULT_SHEET
     return month, year, sheet
