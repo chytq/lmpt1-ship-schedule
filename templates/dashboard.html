@@ -6,6 +6,7 @@
 <title>Dashboard — LNG Vessel Schedule</title>
 <link rel="icon" href="{{ url_for('static', filename='img/ship_berth1.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
+<script src="{{ url_for('static', filename='unlock.js') }}"></script>
 <style>
   :root {
     --red: #C81E1E; --navy: #1A2340; --gray: #b4b4b4;
@@ -222,43 +223,26 @@
 
 <script>
 (function () {
-  // ── ประตูรหัสผ่าน ────────────────────────────────────────────────
-  // เก็บเป็น SHA-256 ไม่ใช่รหัสตรง ๆ เพราะซอร์สของหน้านี้เปิดอ่านได้
-  var PW_HASH = '75714cdbe526855e8bf859eec9cdb3210daac6f51da12f142a169152030d975a';
-  var KEY = 'lng-dash-ok';
-
-  function sha256(s) {
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
-      .then(function (buf) {
-        return [].map.call(new Uint8Array(buf), function (b) {
-          return b.toString(16).padStart(2, '0');
-        }).join('');
-      });
-  }
+  // ── ประตูรหัสผ่าน (ใช้ตัวปลดล็อกร่วมกับ Calendar for Staff) ──────
   function unlock() {
     document.body.classList.remove('locked');
     document.getElementById('gate').style.display = 'none';
     start();
   }
-  try { if (sessionStorage.getItem(KEY) === '1') unlock(); } catch (e) {}
+  if (LNGLock.isUnlocked()) unlock();
 
   document.getElementById('gate-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    var pw = document.getElementById('gate-pw').value;
-    sha256(pw).then(function (h) {
-      if (h === PW_HASH) {
-        try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-        unlock();
-      } else {
-        document.getElementById('gate-err').style.display = 'block';
-        document.getElementById('gate-pw').value = '';
-        document.getElementById('gate-pw').focus();
-      }
+    LNGLock.tryPassword(document.getElementById('gate-pw').value).then(function (ok) {
+      if (ok) { unlock(); return; }
+      document.getElementById('gate-err').style.display = 'block';
+      document.getElementById('gate-pw').value = '';
+      document.getElementById('gate-pw').focus();
     });
   });
   document.getElementById('lock-btn').addEventListener('click', function (e) {
     e.preventDefault();
-    try { sessionStorage.removeItem(KEY); } catch (err) {}
+    LNGLock.lock();              // ล็อกทั้งสองหน้าพร้อมกัน
     location.reload();
   });
 
