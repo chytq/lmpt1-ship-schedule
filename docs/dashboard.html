@@ -143,6 +143,54 @@
 
   .note { font-size: .78rem; color: #888; margin-top: 10px; line-height: 1.6; }
 
+  /* ── ส่วนต่างปริมาณ ── */
+  .dev-kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .dev-kpis .k {
+    border: 1px solid var(--rule); border-radius: 8px; padding: 8px 14px; background: #fff;
+  }
+  .dev-kpis .k b { font-size: 1.3rem; display: block; line-height: 1.2; }
+  .dev-kpis .k span { font-size: .76rem; color: var(--muted); }
+  .dev-kpis .k.ok   b { color: #1a7a1a; }
+  .dev-kpis .k.hi   b { color: #C81E1E; }
+  .dev-kpis .k.lo   b { color: #B45309; }
+  .dev-kpis .k.all  b { color: var(--navy); }
+
+  .dev-tools {
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .only-out { font-size: .82rem; color: #555; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  tr.mrow td {
+    background: #eef1f6; font-weight: 700; color: var(--navy);
+    font-size: .8rem; letter-spacing: .5px;
+  }
+  tr.out td { background: #fdf4ec; }
+  tr.out:nth-child(even) td { background: #fdf4ec; }
+  td.pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+  td.pct.ok { color: #1a7a1a; }
+  td.pct.hi { color: #C81E1E; }
+  td.pct.lo { color: #B45309; }
+  .badge {
+    display: inline-block; padding: 1px 9px; border-radius: 11px;
+    font-size: .72rem; font-weight: 700; white-space: nowrap;
+  }
+  .badge.ok { background: #e3efe8; color: #1a7a1a; }
+  .badge.hi { background: #fae3e3; color: #C81E1E; }
+  .badge.lo { background: #fbeedb; color: #B45309; }
+
+  /* แถบแสดงส่วนต่าง: กึ่งกลาง = 0% พื้นเขียวอ่อน = ช่วง ±5% */
+  .devbar {
+    position: relative; width: 108px; height: 14px;
+    background: #edf0f5; border-radius: 3px; overflow: hidden;
+  }
+  .devbar .zone { position: absolute; top: 0; bottom: 0; left: 33.33%; width: 33.34%; background: #dfeee5; }
+  .devbar .mid  { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #aeb6c2; }
+  .devbar .fill { position: absolute; top: 3px; height: 8px; border-radius: 2px; }
+  .devbar .fill.ok { background: #35a35a; }
+  .devbar .fill.hi { background: #C81E1E; }
+  .devbar .fill.lo { background: #E08A2B; }
+  .devbar .over { position: absolute; top: 1px; font-size: 10px; font-weight: 700; color: #C81E1E; }
+
   @media (max-width: 760px) {
     .wrap { padding: 12px 12px 36px; }
     header.topbar { padding: 10px 14px; }
@@ -212,6 +260,23 @@
       <div class="sub" id="ship-sub"></div>
       <div class="ships" id="ships"></div>
       <div class="note" id="co-note"></div>
+    </div>
+
+    <div class="panel">
+      <h2>ส่วนต่างปริมาณขนถ่าย (Volume Deviation)</h2>
+      <div class="sub" id="dev-sub"></div>
+      <div class="dev-kpis" id="dev-kpis"></div>
+      <div class="dev-tools">
+        <span class="presets">
+          <button type="button" data-sort="date" class="on">เรียงตามวันที่</button>
+          <button type="button" data-sort="dev">เรียงตามส่วนต่างมากสุด</button>
+        </span>
+        <label class="only-out">
+          <input type="checkbox" id="dev-only"> เฉพาะที่เกินเกณฑ์
+        </label>
+      </div>
+      <div class="tablewrap" id="dev-table"></div>
+      <div class="note" id="dev-note"></div>
     </div>
 
     <div class="panel">
@@ -306,9 +371,20 @@
       if (t < f) document.getElementById('sel-from').value = t;
       markPreset(null); draw();
     });
-    Array.prototype.forEach.call(document.querySelectorAll('.presets button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('.presets button[data-preset]'), function (b) {
       b.addEventListener('click', function () { applyPreset(b.dataset.preset); });
     });
+
+    // ปุ่มเรียง + ตัวกรองของตารางส่วนต่าง (ไม่ต้องคำนวณใหม่ แค่ render ใหม่)
+    Array.prototype.forEach.call(document.querySelectorAll('.dev-tools button[data-sort]'), function (b) {
+      b.addEventListener('click', function () {
+        devSort = b.dataset.sort;
+        Array.prototype.forEach.call(document.querySelectorAll('.dev-tools button[data-sort]'),
+          function (x) { x.classList.toggle('on', x === b); });
+        renderDevTable();
+      });
+    });
+    document.getElementById('dev-only').addEventListener('change', renderDevTable);
 
     applyPreset('ytd');
   }
@@ -387,6 +463,7 @@
     drawLegend(names);
     drawChart(names, perMonth, fromM, toM);
     drawShips(names, cat, coParts, total);
+    drawDeviation(rows, rangeTxt);
     drawTable(names, perMonth, fromM, toM, total);
 
     var combos = Object.keys(coCombos).sort();
@@ -471,6 +548,115 @@
              '<div class="ct">' + cat[n] + ' <small>ลำ · ' + pct + '%</small></div>' +
              extra + '</div></div>';
     }).join('');
+  }
+
+  // ── ส่วนต่างปริมาณ: Actual เทียบ Plan เกณฑ์ ±5% ──────────────────
+  var DEV_LIMIT = 5;        // เกณฑ์ ±%
+  var DEV_SCALE = 15;       // ความยาวเต็มแถบ = ±15% เกินกว่านี้ตัดปลาย
+  var devSort = 'date';
+  var devRows = [];         // เก็บไว้ให้ปุ่มเรียง/ตัวกรองใช้ซ้ำโดยไม่ต้องคำนวณใหม่
+
+  function devClass(d) {
+    if (Math.abs(d) <= DEV_LIMIT) return 'ok';
+    return d > 0 ? 'hi' : 'lo';
+  }
+
+  function devBar(d) {
+    var cls = devClass(d);
+    var capped = Math.max(-DEV_SCALE, Math.min(DEV_SCALE, d));
+    var w = Math.abs(capped) / DEV_SCALE * 50;
+    var style = d >= 0 ? ('left:50%;width:' + w + '%') : ('right:50%;width:' + w + '%');
+    var over = Math.abs(d) > DEV_SCALE
+      ? '<span class="over" style="' + (d > 0 ? 'right:2px' : 'left:2px') + '">' +
+        (d > 0 ? '▶' : '◀') + '</span>' : '';
+    return '<div class="devbar" title="' + d.toFixed(2) + '%">' +
+      '<div class="zone"></div><div class="mid"></div>' +
+      '<div class="fill ' + cls + '" style="' + style + '"></div>' + over + '</div>';
+  }
+
+  function drawDeviation(rows, rangeTxt) {
+    // ใช้ได้เฉพาะลำที่มีทั้งแผนและจริง ลำที่ยังไม่เข้าเทียบท่าคำนวณไม่ได้
+    devRows = rows.filter(function (r) { return r.qty && r.act; })
+      .map(function (r) {
+        var d = (r.act - r.qty) / r.qty * 100;
+        return { y: r.y, m: r.m, d: r.d, v: r.v, sh: r.sh,
+                 qty: r.qty, act: r.act, diff: r.act - r.qty, pct: d, cls: devClass(d) };
+      });
+
+    var waiting = rows.filter(function (r) { return !r.act; }).length;
+    var ok = devRows.filter(function (r) { return r.cls === 'ok'; }).length;
+    var hi = devRows.filter(function (r) { return r.cls === 'hi'; }).length;
+    var lo = devRows.filter(function (r) { return r.cls === 'lo'; }).length;
+
+    document.getElementById('dev-sub').textContent =
+      rangeTxt + ' — เทียบ Actual กับ Unloading Quantity เกณฑ์ ±' + DEV_LIMIT + '%';
+    document.getElementById('dev-kpis').innerHTML =
+      '<div class="k all"><b>' + devRows.length + '</b><span>ลำที่เทียบได้</span></div>' +
+      '<div class="k ok"><b>' + ok + '</b><span>อยู่ในเกณฑ์ ±' + DEV_LIMIT + '%</span></div>' +
+      '<div class="k hi"><b>' + hi + '</b><span>สูงเกิน +' + DEV_LIMIT + '%</span></div>' +
+      '<div class="k lo"><b>' + lo + '</b><span>ต่ำกว่า −' + DEV_LIMIT + '%</span></div>';
+
+    document.getElementById('dev-note').textContent = waiting
+      ? 'อีก ' + waiting + ' ลำยังไม่มีค่า Actual ในไฟล์ Excel จึงยังเทียบไม่ได้'
+      : '';
+    renderDevTable();
+  }
+
+  function renderDevTable() {
+    var onlyOut = document.getElementById('dev-only').checked;
+    var list = devRows.filter(function (r) { return !onlyOut || r.cls !== 'ok'; });
+
+    if (!list.length) {
+      document.getElementById('dev-table').innerHTML =
+        '<p style="color:#888;padding:14px 0;font-size:.9rem">' +
+        (onlyOut ? 'ช่วงนี้ไม่มีลำที่เกินเกณฑ์' : 'ช่วงนี้ยังไม่มีลำที่เทียบได้') + '</p>';
+      return;
+    }
+
+    var head = '<table><thead><tr>' +
+      '<th>วันที่</th><th>ชื่อเรือ</th><th>Shipper</th>' +
+      '<th>Unloading Quantity</th><th>Actual</th><th>ส่วนต่าง</th>' +
+      '<th>%</th><th>ส่วนต่าง ±' + DEV_LIMIT + '%</th><th>สถานะ</th>' +
+      '</tr></thead><tbody>';
+
+    var body = '';
+    if (devSort === 'dev') {
+      list = list.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
+      body = list.map(devRowHtml).join('');
+    } else {
+      // เรียงตามวันที่ และคั่นหัวเดือนให้ดูแยกรายเดือนได้
+      list = list.slice().sort(function (a, b) { return (a.y - b.y) || (a.m - b.m) || (a.d - b.d); });
+      var cur = '';
+      list.forEach(function (r) {
+        var key = r.y + '-' + r.m;
+        if (key !== cur) {
+          cur = key;
+          var n = list.filter(function (x) { return x.y === r.y && x.m === r.m; }).length;
+          var bad = list.filter(function (x) {
+            return x.y === r.y && x.m === r.m && x.cls !== 'ok'; }).length;
+          body += '<tr class="mrow"><td colspan="9">' + MON[r.m - 1] + ' ' + r.y +
+                  ' — ' + n + ' ลำ' + (bad ? ' · เกินเกณฑ์ ' + bad : '') + '</td></tr>';
+        }
+        body += devRowHtml(r);
+      });
+    }
+    document.getElementById('dev-table').innerHTML = head + body + '</tbody></table>';
+  }
+
+  function devRowHtml(r) {
+    var label = r.cls === 'ok' ? 'อยู่ในเกณฑ์' : (r.cls === 'hi' ? 'สูงเกิน' : 'ต่ำเกิน');
+    var sign = r.diff > 0 ? '+' : '';
+    return '<tr' + (r.cls === 'ok' ? '' : ' class="out"') + '>' +
+      '<td style="text-align:left">' + r.d + ' ' + MON[r.m - 1] + ' ' + r.y + '</td>' +
+      '<td style="text-align:left;font-weight:700">' + esc(r.v) + '</td>' +
+      '<td style="text-align:left">' + esc(r.sh || '–') + '</td>' +
+      '<td>' + Math.round(r.qty).toLocaleString('en-US') + '</td>' +
+      '<td>' + Math.round(r.act).toLocaleString('en-US') + '</td>' +
+      '<td>' + sign + Math.round(r.diff).toLocaleString('en-US') + '</td>' +
+      '<td class="pct ' + r.cls + '">' + (r.pct > 0 ? '+' : '') + r.pct.toFixed(2) + '%</td>' +
+      '<td>' + devBar(r.pct) + '</td>' +
+      '<td><span class="badge ' + r.cls + '">' + label + '</span></td>' +
+      '</tr>';
   }
 
   function drawTable(names, perMonth, fromM, toM, total) {
