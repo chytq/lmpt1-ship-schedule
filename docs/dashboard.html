@@ -158,7 +158,27 @@
   .dev-tools {
     display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;
   }
-  .only-out { font-size: .82rem; color: #555; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  /* ปุ่มเลือกเดือนของส่วนต่าง */
+  .dev-months { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .dev-months button {
+    position: relative; padding: 7px 13px; border: 1px solid var(--rule);
+    border-radius: 8px; background: #fff; color: #555; cursor: pointer;
+    font-family: inherit; font-size: .83rem; line-height: 1.2;
+  }
+  .dev-months button:hover:not(:disabled) { background: #eef1f6; border-color: #c3cad6; }
+  .dev-months button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .dev-months button:disabled { opacity: .35; cursor: default; }
+  .dev-months button .n { font-size: .72rem; opacity: .7; margin-left: 4px; }
+  /* จุดแดงบอกว่าเดือนนั้นมีลำที่เกินเกณฑ์ */
+  .dev-months button .warn {
+    position: absolute; top: -3px; right: -3px; width: 8px; height: 8px;
+    border-radius: 50%; background: #C81E1E; border: 1.5px solid #fff;
+  }
+  .dev-months button.on .warn { border-color: var(--navy); }
+
+  #dev-chart svg { display: block; width: 100%; min-width: 600px; height: auto; }
+  #dev-chart { margin-bottom: 14px; }
 
   tr.mrow td {
     background: #eef1f6; font-weight: 700; color: var(--navy);
@@ -178,18 +198,6 @@
   .badge.hi { background: #fae3e3; color: #C81E1E; }
   .badge.lo { background: #fbeedb; color: #B45309; }
 
-  /* แถบแสดงส่วนต่าง: กึ่งกลาง = 0% พื้นเขียวอ่อน = ช่วง ±5% */
-  .devbar {
-    position: relative; width: 108px; height: 14px;
-    background: #edf0f5; border-radius: 3px; overflow: hidden;
-  }
-  .devbar .zone { position: absolute; top: 0; bottom: 0; left: 33.33%; width: 33.34%; background: #dfeee5; }
-  .devbar .mid  { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #aeb6c2; }
-  .devbar .fill { position: absolute; top: 3px; height: 8px; border-radius: 2px; }
-  .devbar .fill.ok { background: #35a35a; }
-  .devbar .fill.hi { background: #C81E1E; }
-  .devbar .fill.lo { background: #E08A2B; }
-  .devbar .over { position: absolute; top: 1px; font-size: 10px; font-weight: 700; color: #C81E1E; }
 
   @media (max-width: 760px) {
     .wrap { padding: 12px 12px 36px; }
@@ -265,16 +273,15 @@
     <div class="panel">
       <h2>ส่วนต่างปริมาณขนถ่าย (Volume Deviation)</h2>
       <div class="sub" id="dev-sub"></div>
+      <div class="dev-months" id="dev-months"></div>
       <div class="dev-kpis" id="dev-kpis"></div>
       <div class="dev-tools">
         <span class="presets">
           <button type="button" data-sort="date" class="on">เรียงตามวันที่</button>
           <button type="button" data-sort="dev">เรียงตามส่วนต่างมากสุด</button>
         </span>
-        <label class="only-out">
-          <input type="checkbox" id="dev-only"> เฉพาะที่เกินเกณฑ์
-        </label>
       </div>
+      <div class="chart-scroll" id="dev-chart"></div>
       <div class="tablewrap" id="dev-table"></div>
       <div class="note" id="dev-note"></div>
     </div>
@@ -375,16 +382,16 @@
       b.addEventListener('click', function () { applyPreset(b.dataset.preset); });
     });
 
-    // ปุ่มเรียง + ตัวกรองของตารางส่วนต่าง (ไม่ต้องคำนวณใหม่ แค่ render ใหม่)
+    // ปุ่มเรียงของส่วนต่าง (ไม่ต้องคำนวณใหม่ แค่วาดใหม่)
     Array.prototype.forEach.call(document.querySelectorAll('.dev-tools button[data-sort]'), function (b) {
       b.addEventListener('click', function () {
         devSort = b.dataset.sort;
         Array.prototype.forEach.call(document.querySelectorAll('.dev-tools button[data-sort]'),
           function (x) { x.classList.toggle('on', x === b); });
+        renderDevChart();
         renderDevTable();
       });
     });
-    document.getElementById('dev-only').addEventListener('change', renderDevTable);
 
     applyPreset('ytd');
   }
@@ -463,7 +470,7 @@
     drawLegend(names);
     drawChart(names, perMonth, fromM, toM);
     drawShips(names, cat, coParts, total);
-    drawDeviation(rows, rangeTxt);
+    drawDeviation(year);
     drawTable(names, perMonth, fromM, toM, total);
 
     var combos = Object.keys(coCombos).sort();
@@ -552,109 +559,178 @@
 
   // ── ส่วนต่างปริมาณ: Actual เทียบ Plan เกณฑ์ ±5% ──────────────────
   var DEV_LIMIT = 5;        // เกณฑ์ ±%
-  var DEV_SCALE = 15;       // ความยาวเต็มแถบ = ±15% เกินกว่านี้ตัดปลาย
   var devSort = 'date';
-  var devRows = [];         // เก็บไว้ให้ปุ่มเรียง/ตัวกรองใช้ซ้ำโดยไม่ต้องคำนวณใหม่
+  var devRows = [];         // เก็บไว้ให้ปุ่มเรียงใช้ซ้ำโดยไม่ต้องคำนวณใหม่
 
   function devClass(d) {
     if (Math.abs(d) <= DEV_LIMIT) return 'ok';
     return d > 0 ? 'hi' : 'lo';
   }
 
-  function devBar(d) {
-    var cls = devClass(d);
-    var capped = Math.max(-DEV_SCALE, Math.min(DEV_SCALE, d));
-    var w = Math.abs(capped) / DEV_SCALE * 50;
-    var style = d >= 0 ? ('left:50%;width:' + w + '%') : ('right:50%;width:' + w + '%');
-    var over = Math.abs(d) > DEV_SCALE
-      ? '<span class="over" style="' + (d > 0 ? 'right:2px' : 'left:2px') + '">' +
-        (d > 0 ? '▶' : '◀') + '</span>' : '';
-    return '<div class="devbar" title="' + d.toFixed(2) + '%">' +
-      '<div class="zone"></div><div class="mid"></div>' +
-      '<div class="fill ' + cls + '" style="' + style + '"></div>' + over + '</div>';
-  }
+  var devYear = null;
+  var devMonth = 0;          // 0 = ทั้งปี, 1-12 = เดือนนั้น
 
-  function drawDeviation(rows, rangeTxt) {
-    // ใช้ได้เฉพาะลำที่มีทั้งแผนและจริง ลำที่ยังไม่เข้าเทียบท่าคำนวณไม่ได้
-    devRows = rows.filter(function (r) { return r.qty && r.act; })
+  /* ส่วนนี้ดูรายเดือนของตัวเอง ไม่ผูกกับช่วงเดือนด้านบน
+     เพราะต้องโชว์ปุ่มครบ 12 เดือนให้กดเลือก */
+  function devAll(year) {
+    return DATA.filter(function (r) { return r.y === year; })
       .map(function (r) {
+        if (!r.qty || !r.act) return { y: r.y, m: r.m, d: r.d, v: r.v, sh: r.sh, pending: true };
         var d = (r.act - r.qty) / r.qty * 100;
         return { y: r.y, m: r.m, d: r.d, v: r.v, sh: r.sh,
                  qty: r.qty, act: r.act, diff: r.act - r.qty, pct: d, cls: devClass(d) };
       });
+  }
 
-    var waiting = rows.filter(function (r) { return !r.act; }).length;
+  function drawDeviation(year) {
+    if (devYear !== year) { devYear = year; devMonth = 0; }   // เปลี่ยนปี -> กลับไปทั้งปี
+    var all = devAll(year);
+    var usable = all.filter(function (r) { return !r.pending; });
+
+    // ── ปุ่มเลือกเดือน ──
+    var chips = '<button type="button" data-m="0"' + (devMonth === 0 ? ' class="on"' : '') + '>' +
+      'ทั้งปี<span class="n">' + usable.length + '</span></button>';
+    for (var m = 1; m <= 12; m++) {
+      var inM = usable.filter(function (r) { return r.m === m; });
+      var bad = inM.filter(function (r) { return r.cls !== 'ok'; }).length;
+      chips += '<button type="button" data-m="' + m + '"' +
+        (devMonth === m ? ' class="on"' : '') + (inM.length ? '' : ' disabled') + '>' +
+        MON[m - 1] + (inM.length ? '<span class="n">' + inM.length + '</span>' : '') +
+        (bad ? '<span class="warn" title="มี ' + bad + ' ลำเกินเกณฑ์"></span>' : '') +
+        '</button>';
+    }
+    document.getElementById('dev-months').innerHTML = chips;
+    Array.prototype.forEach.call(document.querySelectorAll('#dev-months button'), function (b) {
+      b.addEventListener('click', function () { devMonth = +b.dataset.m; drawDeviation(devYear); });
+    });
+
+    // ── ข้อมูลของเดือนที่เลือก ──
+    devRows = devMonth ? usable.filter(function (r) { return r.m === devMonth; }) : usable;
+    var pending = all.filter(function (r) {
+      return r.pending && (!devMonth || r.m === devMonth); }).length;
+
     var ok = devRows.filter(function (r) { return r.cls === 'ok'; }).length;
     var hi = devRows.filter(function (r) { return r.cls === 'hi'; }).length;
     var lo = devRows.filter(function (r) { return r.cls === 'lo'; }).length;
+    var scope = devMonth ? (MON[devMonth - 1] + ' ' + year) : ('ทั้งปี ' + year);
 
     document.getElementById('dev-sub').textContent =
-      rangeTxt + ' — เทียบ Actual กับ Unloading Quantity เกณฑ์ ±' + DEV_LIMIT + '%';
+      scope + ' — เทียบ Actual กับ Unloading Quantity เกณฑ์ ±' + DEV_LIMIT + '%';
     document.getElementById('dev-kpis').innerHTML =
       '<div class="k all"><b>' + devRows.length + '</b><span>ลำที่เทียบได้</span></div>' +
       '<div class="k ok"><b>' + ok + '</b><span>อยู่ในเกณฑ์ ±' + DEV_LIMIT + '%</span></div>' +
       '<div class="k hi"><b>' + hi + '</b><span>สูงเกิน +' + DEV_LIMIT + '%</span></div>' +
       '<div class="k lo"><b>' + lo + '</b><span>ต่ำกว่า −' + DEV_LIMIT + '%</span></div>';
 
-    document.getElementById('dev-note').textContent = waiting
-      ? 'อีก ' + waiting + ' ลำยังไม่มีค่า Actual ในไฟล์ Excel จึงยังเทียบไม่ได้'
-      : '';
+    var notes = [];
+    if (pending) notes.push('อีก ' + pending + ' ลำยังไม่มีค่า Actual ในไฟล์ Excel จึงยังเทียบไม่ได้');
+    if (!devMonth) notes.push('มุมมองทั้งปีแสดงกราฟเฉพาะลำที่เกินเกณฑ์ — กดเลือกเดือนเพื่อดูครบทุกลำ');
+    document.getElementById('dev-note').textContent = notes.join(' · ');
+
+    renderDevChart();
     renderDevTable();
   }
 
-  function renderDevTable() {
-    var onlyOut = document.getElementById('dev-only').checked;
-    var list = devRows.filter(function (r) { return !onlyOut || r.cls !== 'ok'; });
+  function sortedDev() {
+    var list = devRows.slice();
+    if (devSort === 'dev') list.sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
+    else list.sort(function (a, b) { return (a.m - b.m) || (a.d - b.d); });
+    return list;
+  }
 
+  /* กราฟแท่งแนวนอนกระจายจากศูนย์ — เหมาะกับค่าที่มีทั้งบวกและลบ
+     และเทียบกับเกณฑ์ ±5% ได้ในภาพเดียว */
+  function renderDevChart() {
+    var list = sortedDev();
+    // ทั้งปีมีเป็นร้อยลำ วาดครบจะยาวจนอ่านไม่ไหว -> โชว์เฉพาะที่เกินเกณฑ์
+    if (!devMonth) list = list.filter(function (r) { return r.cls !== 'ok'; });
+
+    var box = document.getElementById('dev-chart');
     if (!list.length) {
-      document.getElementById('dev-table').innerHTML =
-        '<p style="color:#888;padding:14px 0;font-size:.9rem">' +
-        (onlyOut ? 'ช่วงนี้ไม่มีลำที่เกินเกณฑ์' : 'ช่วงนี้ยังไม่มีลำที่เทียบได้') + '</p>';
+      box.innerHTML = '<p style="color:#888;padding:10px 0;font-size:.9rem">' +
+        (devMonth ? 'เดือนนี้ยังไม่มีลำที่เทียบได้' : 'ทั้งปีนี้ไม่มีลำที่เกินเกณฑ์') + '</p>';
       return;
     }
+
+    var W = 900, padL = 232, padR = 56, padT = 34, rowH = 26, barH = 14;
+    var H = padT + list.length * rowH + 16;
+    var x0 = padL, x1 = W - padR, cx = (x0 + x1) / 2, half = (x1 - x0) / 2;
+
+    // แกนสมมาตร อย่างน้อย ±10% ไม่เกิน ±20% (ค่าสุดโต่งจะตัดปลายแล้วติดป้ายแทน)
+    var peak = Math.max.apply(null, list.map(function (r) { return Math.abs(r.pct); }));
+    var axis = Math.min(20, Math.max(10, Math.ceil(peak / 5) * 5));
+    function px(p) { return cx + Math.max(-axis, Math.min(axis, p)) / axis * half; }
+
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="กราฟส่วนต่างปริมาณขนถ่ายรายลำ เทียบเกณฑ์บวกลบ 5 เปอร์เซ็นต์">';
+
+    // แถบเกณฑ์ ±5%
+    s += '<rect x="' + px(-DEV_LIMIT) + '" y="' + (padT - 10) + '" width="' + (px(DEV_LIMIT) - px(-DEV_LIMIT)) +
+         '" height="' + (H - padT - 2) + '" fill="#e7f3ec"/>';
+    // เส้นแกน
+    [-axis, -DEV_LIMIT, 0, DEV_LIMIT, axis].forEach(function (t) {
+      var isZero = t === 0, isLim = Math.abs(t) === DEV_LIMIT;
+      s += '<line x1="' + px(t) + '" y1="' + (padT - 10) + '" x2="' + px(t) + '" y2="' + (H - 12) +
+           '" stroke="' + (isZero ? '#8b94a3' : (isLim ? '#7fb894' : '#e2e6ec')) + '"' +
+           (isLim ? ' stroke-dasharray="3 3"' : '') + '/>';
+      s += '<text x="' + px(t) + '" y="' + (padT - 16) + '" text-anchor="middle" font-size="11" fill="' +
+           (isLim ? '#4e8a66' : '#9aa1ad') + '">' + (t > 0 ? '+' : '') + t + '%</text>';
+    });
+
+    list.forEach(function (r, i) {
+      var y = padT + i * rowH;
+      var cyBar = y + (rowH - barH) / 2;
+      var xv = px(r.pct);
+      var left = Math.min(cx, xv), w = Math.max(1.5, Math.abs(xv - cx));
+      var fill = r.cls === 'ok' ? '#35a35a' : (r.cls === 'hi' ? '#C81E1E' : '#E08A2B');
+
+      var nm = r.v.length > 22 ? r.v.slice(0, 21) + '…' : r.v;
+      s += '<text x="' + (x0 - 12) + '" y="' + (y + rowH / 2 + 4) + '" text-anchor="end" font-size="12" ' +
+           'fill="#2a3040" font-weight="600">' + esc(nm) + '</text>';
+      s += '<text x="8" y="' + (y + rowH / 2 + 4) + '" font-size="11" fill="#8b93a1">' +
+           r.d + ' ' + MON[r.m - 1] + '</text>';
+
+      s += '<rect x="' + left + '" y="' + cyBar + '" width="' + w + '" height="' + barH +
+           '" rx="2" fill="' + fill + '"><title>' + esc(r.v) + ' · ' +
+           Math.round(r.qty).toLocaleString('en-US') + ' → ' + Math.round(r.act).toLocaleString('en-US') +
+           ' (' + (r.pct > 0 ? '+' : '') + r.pct.toFixed(2) + '%)</title></rect>';
+
+      // ค่าจริงต่อท้ายแท่ง (ถ้าเกินแกนจะติด ▶ บอกว่าถูกตัดปลาย)
+      var clipped = Math.abs(r.pct) > axis;
+      var lbl = (r.pct > 0 ? '+' : '') + r.pct.toFixed(1) + '%' + (clipped ? ' ▶' : '');
+      var right = r.pct >= 0;
+      s += '<text x="' + (right ? xv + 6 : xv - 6) + '" y="' + (y + rowH / 2 + 4) +
+           '" text-anchor="' + (right ? 'start' : 'end') + '" font-size="11" font-weight="700" fill="' +
+           fill + '">' + lbl + '</text>';
+    });
+
+    s += '</svg>';
+    box.innerHTML = s;
+  }
+
+  function renderDevTable() {
+    var list = sortedDev();
+    if (!list.length) { document.getElementById('dev-table').innerHTML = ''; return; }
 
     var head = '<table><thead><tr>' +
       '<th>วันที่</th><th>ชื่อเรือ</th><th>Shipper</th>' +
       '<th>Unloading Quantity</th><th>Actual</th><th>ส่วนต่าง</th>' +
-      '<th>%</th><th>ส่วนต่าง ±' + DEV_LIMIT + '%</th><th>สถานะ</th>' +
+      '<th>%</th><th>สถานะ</th>' +
       '</tr></thead><tbody>';
-
-    var body = '';
-    if (devSort === 'dev') {
-      list = list.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
-      body = list.map(devRowHtml).join('');
-    } else {
-      // เรียงตามวันที่ และคั่นหัวเดือนให้ดูแยกรายเดือนได้
-      list = list.slice().sort(function (a, b) { return (a.y - b.y) || (a.m - b.m) || (a.d - b.d); });
-      var cur = '';
-      list.forEach(function (r) {
-        var key = r.y + '-' + r.m;
-        if (key !== cur) {
-          cur = key;
-          var n = list.filter(function (x) { return x.y === r.y && x.m === r.m; }).length;
-          var bad = list.filter(function (x) {
-            return x.y === r.y && x.m === r.m && x.cls !== 'ok'; }).length;
-          body += '<tr class="mrow"><td colspan="9">' + MON[r.m - 1] + ' ' + r.y +
-                  ' — ' + n + ' ลำ' + (bad ? ' · เกินเกณฑ์ ' + bad : '') + '</td></tr>';
-        }
-        body += devRowHtml(r);
-      });
-    }
-    document.getElementById('dev-table').innerHTML = head + body + '</tbody></table>';
+    document.getElementById('dev-table').innerHTML =
+      head + list.map(devRowHtml).join('') + '</tbody></table>';
   }
 
   function devRowHtml(r) {
     var label = r.cls === 'ok' ? 'อยู่ในเกณฑ์' : (r.cls === 'hi' ? 'สูงเกิน' : 'ต่ำเกิน');
     var sign = r.diff > 0 ? '+' : '';
     return '<tr' + (r.cls === 'ok' ? '' : ' class="out"') + '>' +
-      '<td style="text-align:left">' + r.d + ' ' + MON[r.m - 1] + ' ' + r.y + '</td>' +
+      '<td style="text-align:left">' + r.d + ' ' + MON[r.m - 1] + '</td>' +
       '<td style="text-align:left;font-weight:700">' + esc(r.v) + '</td>' +
       '<td style="text-align:left">' + esc(r.sh || '–') + '</td>' +
       '<td>' + Math.round(r.qty).toLocaleString('en-US') + '</td>' +
       '<td>' + Math.round(r.act).toLocaleString('en-US') + '</td>' +
       '<td>' + sign + Math.round(r.diff).toLocaleString('en-US') + '</td>' +
       '<td class="pct ' + r.cls + '">' + (r.pct > 0 ? '+' : '') + r.pct.toFixed(2) + '%</td>' +
-      '<td>' + devBar(r.pct) + '</td>' +
       '<td><span class="badge ' + r.cls + '">' + label + '</span></td>' +
       '</tr>';
   }
