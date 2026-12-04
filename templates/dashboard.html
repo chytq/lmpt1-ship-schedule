@@ -159,6 +159,14 @@
     display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;
   }
 
+  /* ตัวเลือกปีของส่วนต่าง (แยกจากแถบด้านบน) */
+  .dev-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .dev-bar label { font-size: .85rem; color: #555; }
+  .dev-bar select {
+    padding: 6px 10px; border: 1px solid #ccc; border-radius: 5px;
+    font-family: inherit; font-size: .92rem; background: #fff; cursor: pointer;
+  }
+
   /* ปุ่มเลือกเดือนของส่วนต่าง */
   .dev-months { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
   .dev-months button {
@@ -273,6 +281,11 @@
     <div class="panel">
       <h2>ส่วนต่างปริมาณขนถ่าย (Volume Deviation)</h2>
       <div class="sub" id="dev-sub"></div>
+      <div class="dev-bar">
+        <label>ปี
+          <select id="dev-year"></select>
+        </label>
+      </div>
       <div class="dev-months" id="dev-months"></div>
       <div class="dev-kpis" id="dev-kpis"></div>
       <div class="dev-tools">
@@ -363,6 +376,19 @@
     }).join('');
     document.getElementById('sel-from').innerHTML = opts;
     document.getElementById('sel-to').innerHTML = opts;
+
+    // ปีของส่วนต่างปริมาณ — เลือกแยกจากแถบด้านบนได้
+    // ใส่เฉพาะปีที่มีลำที่กรอกทั้ง Unloading Quantity และ Actual ไว้แล้ว
+    var devYs = Array.from(new Set(DATA
+      .filter(function (r) { return r.qty && r.act; })
+      .map(function (r) { return r.y; }))).sort();
+    if (!devYs.length) devYs = ys.slice();
+    var selDY = document.getElementById('dev-year');
+    selDY.innerHTML = devYs.map(function (y) {
+      return '<option value="' + y + '">' + y + '</option>';
+    }).join('');
+    selDY.value = devYs.indexOf(+selY.value) >= 0 ? selY.value : devYs[devYs.length - 1];
+    selDY.addEventListener('change', function () { drawDeviation(); });
 
     selY.addEventListener('change', function () { applyPreset('ytd'); });
     document.getElementById('sel-from').addEventListener('change', function () {
@@ -470,7 +496,7 @@
     drawLegend(names);
     drawChart(names, perMonth, fromM, toM);
     drawShips(names, cat, coParts, total);
-    drawDeviation(year);
+    drawDeviation();          // มีตัวเลือกปีของตัวเอง ไม่ผูกกับแถบด้านบน
     drawTable(names, perMonth, fromM, toM, total);
 
     var combos = Object.keys(coCombos).sort();
@@ -582,7 +608,9 @@
       });
   }
 
-  function drawDeviation(year) {
+  function drawDeviation() {
+    var selDY = document.getElementById('dev-year');
+    var year = +selDY.value;
     if (devYear !== year) { devYear = year; devMonth = 0; }   // เปลี่ยนปี -> กลับไปทั้งปี
     var all = devAll(year);
     var usable = all.filter(function (r) { return !r.pending; });
@@ -601,7 +629,7 @@
     }
     document.getElementById('dev-months').innerHTML = chips;
     Array.prototype.forEach.call(document.querySelectorAll('#dev-months button'), function (b) {
-      b.addEventListener('click', function () { devMonth = +b.dataset.m; drawDeviation(devYear); });
+      b.addEventListener('click', function () { devMonth = +b.dataset.m; drawDeviation(); });
     });
 
     // ── ข้อมูลของเดือนที่เลือก ──
