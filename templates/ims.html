@@ -87,17 +87,17 @@
   /* ── การ์ดกราฟ ── */
   .panel {
     background: var(--card); border: 1px solid var(--rule); border-radius: 10px;
-    padding: 18px 20px; margin-bottom: 16px;
+    padding: 14px 16px; margin-bottom: 14px;
   }
   .panel h2 { font-size: 1rem; color: var(--navy); margin-bottom: 2px; }
   .panel .sub { font-size: .8rem; color: var(--muted); margin-bottom: 14px; }
 
   .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .kpis .k {
-    border: 1px solid var(--rule); border-radius: 8px; padding: 8px 14px;
-    background: #fff; min-width: 108px;
+    border: 1px solid var(--rule); border-radius: 8px; padding: 6px 12px;
+    background: #fff; min-width: 96px;
   }
-  .kpis .k b { font-size: 1.35rem; display: block; line-height: 1.2; color: var(--navy); }
+  .kpis .k b { font-size: 1.2rem; display: block; line-height: 1.2; color: var(--navy); }
   .kpis .k b .u { font-size: .72rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
   .kpis .k span { font-size: .75rem; color: var(--muted); }
   .kpis .k.good b { color: #0a7d1c; }
@@ -585,10 +585,10 @@
     }
 
     var ser = cfg.series;
-    var padT = 22, padB = (viewEff === 'month' ? 46 : 74), padL = 44, padR = 26;
-    var band = Math.max(ser.length * 22 + 26, viewEff === 'month' ? 78 : 92);
+    var padT = 18, padB = (viewEff === 'month' ? 40 : 66), padL = 40, padR = 22;
+    var band = Math.max(ser.length * 19 + 22, viewEff === 'month' ? 66 : 82);
     var plotW = items.length * band;
-    var W = padL + plotW + padR, plotH = 268, H = padT + plotH + padB;
+    var W = padL + plotW + padR, plotH = 190, H = padT + plotH + padB;
 
     // แกน y — ปัดขึ้นเป็นขั้นสวย ๆ จากค่าสูงสุดที่ต้องแสดงจริง
     var peak = 0;
@@ -603,7 +603,7 @@
 
     /* ความกว้างขั้นต่ำต่อหนึ่งแท่ง — จอกว้างกราฟจะย่อพอดีการ์ด
        จอแคบจะเลื่อนแนวนอนแทนการบีบจนอ่านป้ายไม่ออก */
-    var minW = Math.min(W, items.length * 64 + padL + padR);
+    var minW = Math.min(W, items.length * 56 + padL + padR);
     var svg = ['<svg viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' + minW +
                'px" role="img">'];
 
@@ -616,7 +616,7 @@
     svg.push('<line class="axis" x1="' + padL + '" y1="' + y(0) + '" x2="' + (W - padR) + '" y2="' + y(0) + '"/>');
 
     // แท่ง
-    var bw = Math.min(26, (band - 18) / ser.length);
+    var bw = Math.min(22, (band - 16) / ser.length);
     items.forEach(function (r, i) {
       var cx = padL + i * band + band / 2;
       var x0 = cx - (ser.length * bw + (ser.length - 1) * 2) / 2;
@@ -664,7 +664,7 @@
     }
 
     // ป้ายแกน x
-    var maxCh = Math.max(7, Math.floor((band - 12) / 5.9));
+    var maxCh = Math.max(7, Math.floor((band - 10) / 5.6));
     items.forEach(function (r, i) {
       var cx = padL + i * band + band / 2, ty = y(0) + 16;
       wrap(r.l1, maxCh, 2).forEach(function (ln) {
