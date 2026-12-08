@@ -61,7 +61,9 @@
   header.topbar nav a { color: #cdd4e8; text-decoration: none; }
   header.topbar nav a:hover { color: #fff; }
 
-  .wrap { max-width: 1500px; margin: 0 auto; padding: 16px 24px 50px; }
+  /* แคบกว่าหน้าอื่นตั้งใจ — กราฟกว้างสุด ~880px การ์ดจะได้ไม่เหลือที่ว่างข้างเยอะ
+     และแคปหน้าจอทีละกราฟได้พอดีที่ซูม 100% */
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 14px 20px 40px; }
 
   /* ── แถบตัวกรอง — มีแถบเดียว คุมกราฟทั้งสามพร้อมกัน ── */
   .bar {
@@ -90,20 +92,20 @@
     padding: 14px 16px; margin-bottom: 14px;
   }
   .panel h2 { font-size: 1rem; color: var(--navy); margin-bottom: 2px; }
-  .panel .sub { font-size: .8rem; color: var(--muted); margin-bottom: 14px; }
+  .panel .sub { font-size: .78rem; color: var(--muted); margin-bottom: 10px; }
 
-  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpis { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .kpis .k {
     border: 1px solid var(--rule); border-radius: 8px; padding: 6px 12px;
     background: #fff; min-width: 96px;
   }
-  .kpis .k b { font-size: 1.2rem; display: block; line-height: 1.2; color: var(--navy); }
+  .kpis .k b { font-size: 1.1rem; display: block; line-height: 1.2; color: var(--navy); }
   .kpis .k b .u { font-size: .72rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
   .kpis .k span { font-size: .75rem; color: var(--muted); }
   .kpis .k.good b { color: #0a7d1c; }
   .kpis .k.over b { color: var(--c-over); }
 
-  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: .8rem; color: var(--ink2); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; font-size: .78rem; color: var(--ink2); }
   .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .legend i.line { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--c-limit); vertical-align: 4px; }
 
@@ -151,7 +153,7 @@
   td.bad { color: var(--c-over); font-weight: 700; }
   tr.badrow td:first-child { box-shadow: inset 3px 0 0 var(--c-over); }
 
-  .note { font-size: .78rem; color: #888; margin-top: 10px; line-height: 1.6; }
+  .note { font-size: .76rem; color: #888; margin-top: 8px; line-height: 1.5; }
   .empty { color: #999; font-size: .9rem; padding: 26px 0; text-align: center; }
 
   @media (max-width: 760px) {
@@ -420,8 +422,8 @@
     });
 
     drawOverall(S);
-    drawStage(S, 2, 'ru', STD_FIRST, 'All Fast – Start Ramp Up');
-    drawStage(S, 3, 'rd', STD_FINAL, 'Completed Ramp Down – Disconnect Arm');
+    drawStage(S, 2, 'ru', STD_FIRST, 'All Fast – Start Ramp Up', 8);
+    drawStage(S, 3, 'rd', STD_FINAL, 'Completed Ramp Down – Disconnect Arm', 6);
   }
 
   /* จัดกลุ่มเป็นรายเดือนแล้วเฉลี่ย — ใช้เมื่อช่วงยาวจนแสดงรายลำไม่ไหว */
@@ -495,7 +497,7 @@
   }
 
   // ── กราฟ 2 และ 3: ขั้นตอนเดียว เทียบเกณฑ์คงที่ ─────────────────
-  function drawStage(S, idx, key, std, title) {
+  function drawStage(S, idx, key, std, title, axisMax) {
     var items, note = '';
     if (viewEff === 'month') {
       items = byMonth(S.rows, [key]).map(function (g) {
@@ -524,7 +526,7 @@
     render({
       box: 'c' + idx, tip: 't' + idx, items: items,
       series: [{ k: 'a', name: 'เวลาจริง', color: 'var(--c-actual)' }],
-      limitName: 'Avg. Time by Period', flatLimit: std, yMin: Math.max(8, std + 2),
+      limitName: 'Avg. Time by Period', flatLimit: std, yAxisMax: axisMax,
       labelAll: items.length <= LABEL_MAX
     });
 
@@ -588,7 +590,7 @@
     var padT = 18, padB = (viewEff === 'month' ? 40 : 66), padL = 40, padR = 22;
     var band = Math.max(ser.length * 19 + 22, viewEff === 'month' ? 66 : 82);
     var plotW = items.length * band;
-    var W = padL + plotW + padR, plotH = 190, H = padT + plotH + padB;
+    var W = padL + plotW + padR, plotH = 150, H = padT + plotH + padB;
 
     // แกน y — ปัดขึ้นเป็นขั้นสวย ๆ จากค่าสูงสุดที่ต้องแสดงจริง
     var peak = 0;
@@ -596,7 +598,7 @@
       ser.forEach(function (s) { if (r[s.k] > peak) peak = r[s.k]; });
       if (r.lim > peak) peak = r.lim;
     });
-    peak = Math.max(peak, cfg.yMin || 0);
+    peak = Math.max(peak, cfg.yAxisMax || 0);
     var step = peak <= 10 ? 2 : (peak <= 24 ? 6 : 10);
     var yMax = Math.ceil(peak / step) * step || step;
     var y = function (v) { return padT + plotH - (v / yMax) * plotH; };
@@ -605,7 +607,7 @@
        จอแคบจะเลื่อนแนวนอนแทนการบีบจนอ่านป้ายไม่ออก */
     var minW = Math.min(W, items.length * 56 + padL + padR);
     var svg = ['<svg viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' + minW +
-               'px" role="img">'];
+               'px;max-width:' + W + 'px" role="img">'];
 
     // เส้นกริดและสเกล
     for (var g = 0; g <= yMax; g += step) {
