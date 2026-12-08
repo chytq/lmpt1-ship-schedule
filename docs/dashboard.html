@@ -137,6 +137,8 @@
   th, td { padding: 8px 12px; border-bottom: 1px solid #eceff4; text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   thead th { background: var(--navy); color: #fff; font-size: .76rem; border-bottom: 0; }
+  /* ตารางส่วนต่าง: วันที่ / ชื่อเรือ / Shipper ชิดซ้าย ให้หัวตารางตรงกับข้อมูล */
+  .devtbl th:nth-child(-n+3), .devtbl td:nth-child(-n+3) { text-align: left; }
   tbody tr:nth-child(even) td { background: #f7f8fb; }
   tfoot td { font-weight: 700; border-top: 2px solid var(--navy); background: #fff; }
   td.zero { color: #c9ced6; }
@@ -699,7 +701,7 @@
     var list = sortedDev();
     if (!list.length) { document.getElementById('dev-table').innerHTML = ''; return; }
 
-    var head = '<table><thead><tr>' +
+    var head = '<table class="devtbl"><thead><tr>' +
       '<th>วันที่</th><th>ชื่อเรือ</th><th>Shipper</th>' +
       '<th>Unloading Quantity</th><th>Actual</th><th>ส่วนต่าง</th>' +
       '<th>%</th><th>สถานะ</th>' +
@@ -712,9 +714,9 @@
     var label = r.cls === 'ok' ? 'อยู่ในเกณฑ์' : (r.cls === 'hi' ? 'สูงเกิน' : 'ต่ำเกิน');
     var sign = r.diff > 0 ? '+' : '';
     return '<tr' + (r.cls === 'ok' ? '' : ' class="out"') + '>' +
-      '<td style="text-align:left">' + r.d + ' ' + MON[r.m - 1] + '</td>' +
-      '<td style="text-align:left;font-weight:700">' + esc(r.v) + '</td>' +
-      '<td style="text-align:left">' + esc(r.sh || '–') + '</td>' +
+      '<td>' + r.d + ' ' + MON[r.m - 1] + '</td>' +
+      '<td style="font-weight:700">' + esc(r.v) + '</td>' +
+      '<td>' + esc(r.sh || '–') + '</td>' +
       '<td>' + Math.round(r.qty).toLocaleString('en-US') + '</td>' +
       '<td>' + Math.round(r.act).toLocaleString('en-US') + '</td>' +
       '<td>' + sign + Math.round(r.diff).toLocaleString('en-US') + '</td>' +
