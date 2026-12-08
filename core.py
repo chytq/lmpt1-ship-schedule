@@ -109,6 +109,21 @@ def _as_name(val):
     s = str(val).strip()
     return '' if s in ('', '0', '0.0', 'None', '-') else s
 
+def _hours(val):
+    """ชั่วโมงจากคอลัมน์เวลาขนถ่าย (AF-AJ) — ว่าง/0/ข้อความ ถือว่าไม่มีข้อมูล
+
+    ปัดเป็นทศนิยม 3 ตำแหน่งพอ ค่าดิบใน Excel เป็นผลลบเวลาจึงมีทศนิยมยาวมาก
+    """
+    if val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    if f <= 0:
+        return None
+    return round(f, 3)
+
 def _as_text(val):
     """แปลงค่า cell เป็นข้อความ — เลขที่ลงท้าย .0 ให้ตัดทิ้ง (950.0 -> 950)"""
     if val is None:
@@ -119,7 +134,7 @@ def _as_text(val):
 
 def available_years(excel_path, sheet):
     """คืนรายการปีทั้งหมดที่มีข้อมูลในไฟล์ Excel (เรียงน้อยไปมาก)"""
-    wb = load_workbook(excel_path, data_only=True)
+    wb = _open_book(excel_path)
     if sheet not in wb.sheetnames:
         raise ValueError(f"ไม่พบ sheet '{sheet}' — มี: {wb.sheetnames}")
     ws = wb[sheet]
@@ -142,11 +157,29 @@ def available_years(excel_path, sheet):
             years.add(y)
     return sorted(years)
 
+_WB_CACHE: dict = {}
+
+def _open_book(excel_path):
+    """เปิด workbook พร้อมแคชตาม (path, เวลาที่แก้ไขล่าสุด, ขนาดไฟล์)
+
+    หน้า /vessels*.json อ่านทีละปี ถ้าไม่แคชจะต้องแกะไฟล์ใหม่ปีละครั้ง
+    (ไฟล์จริง ~400 KB × 5 ปี ใช้เวลาเกือบ 10 วินาทีต่อ 1 request)
+    แคชจะหมดอายุเองทันทีที่ไฟล์ Excel ถูกแก้
+    """
+    st = Path(excel_path).stat()
+    key = (str(excel_path), st.st_mtime_ns, st.st_size)
+    wb = _WB_CACHE.get(key)
+    if wb is None:
+        _WB_CACHE.clear()          # เก็บแค่ไฟล์เวอร์ชันล่าสุดพอ
+        wb = _WB_CACHE[key] = load_workbook(excel_path, data_only=True)
+    return wb
+
+
 def load_vessels(excel_path, sheet, year, months):
     """อ่านเรือของปี `year` เฉพาะเดือนใน `months` (iterable ของเลขเดือน 1-12)
     คืน (vessels, skipped) — แต่ละลำมี key 'month', skipped เป็น (month, ชื่อเรือ)"""
     months = set(months)
-    wb = load_workbook(excel_path, data_only=True)
+    wb = _open_book(excel_path)
     if sheet not in wb.sheetnames:
         raise ValueError(f"ไม่พบ sheet '{sheet}' — มี: {wb.sheetnames}")
     ws = wb[sheet]
@@ -176,6 +209,15 @@ def load_vessels(excel_path, sheet, year, months):
     # เลข cargo — หัวคอลัมน์มีขึ้นบรรทัดใหม่คั่น (แปลงเป็นช่องว่างไปแล้วตอนอ่าน hdrs)
     ci_t1   = next((i for i, h in enumerate(low) if h.startswith('t1') and 'cargo' in h), None)
     ci_cust = next((i for i, h in enumerate(low) if h.startswith('customer') and 'cargo' in h), None)
+    # เวลาขนถ่าย (คอลัมน์ AF-AJ) สำหรับหน้า Plan time for IMS — หน่วยเป็นชั่วโมง
+    # หัวคอลัมน์ AI/AJ ใน Excel ใช้ en dash ที่บางเครื่องอ่านเพี้ยน จึงจับแบบหลวม ๆ
+    ci_tua  = next((i for i, h in enumerate(low) if h.strip() == 'tua'), None)
+    ci_plan_lay = next((i for i, h in enumerate(low) if 'plan' in h and 'laytime' in h), None)
+    ci_act_lay  = next((i for i, h in enumerate(low) if 'actual' in h and 'laytime' in h), None)
+    ci_rampup   = next((i for i, h in enumerate(low)
+                        if 'all fast' in h and 'ramp up' in h), None)
+    ci_rampdn   = next((i for i, h in enumerate(low)
+                        if 'ramp down' in h and 'disconnect' in h), None)
     vessels, skipped = [], []
     for row in ws.iter_rows(min_row=DATA_START, values_only=True):
         if not row[ci['vessel']]: continue
@@ -222,6 +264,11 @@ def load_vessels(excel_path, sheet, year, months):
             'cargo_cust': _as_text(_cell(row, ci_cust)),
             'surveyor':   _as_name(_cell(row, ci_surveyor)),
             'agent':      _as_name(_cell(row, ci_agent)),
+            'tua':        _hours(_cell(row, ci_tua)),
+            'plan_lay':   _hours(_cell(row, ci_plan_lay)),
+            'act_lay':    _hours(_cell(row, ci_act_lay)),
+            't_rampup':   _hours(_cell(row, ci_rampup)),
+            't_rampdn':   _hours(_cell(row, ci_rampdn)),
         })
     return sorted(vessels, key=lambda v: (v['month'], v['day'])), skipped
 

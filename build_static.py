@@ -45,6 +45,7 @@ def to_static(html, built_years, prefix=""):
     html = re.sub(r"<script>\s*//[^\n]*\n\s*setTimeout.*?</script>", "", html, flags=re.S)
     # 4) route -> ชื่อไฟล์
     html = html.replace('href="/dashboard"', 'href="dashboard.html"')
+    html = html.replace('href="/ims"', 'href="ims.html"')
     html = html.replace('href="/staff"', 'href="staff.html"')
     html = html.replace('href="/"', 'href="index.html"')
     # 5) ตัดปีที่ไม่ได้ build ออกจาก dropdown — ไม่งั้นเลือกแล้วเจอ 404
@@ -239,17 +240,21 @@ def write_landing(fname, prefix, landing, years_js):
 
 
 def write_extras(years):
-    # หน้า Dashboard (ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์)
+    # หน้าที่ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์ — โครงหน้าเหมือนกัน แปลง route เป็นชื่อไฟล์
     with app.test_client() as c:
-        r = c.get("/dashboard")
-        if r.status_code != 200:
-            raise SampleDataRefused(f"หน้า dashboard ตอบ HTTP {r.status_code} — ยกเลิกทั้งชุด")
-        dash = r.get_data(as_text=True).replace('"/static/', '"static/')
-        # ในเว็บ static เป็นไฟล์ ไม่ใช่ route
-        dash = dash.replace('href="/staff"', 'href="staff.html"')
-        dash = dash.replace('href="/"', 'href="index.html"')
-        (DIST / "dashboard.html").write_text(dash, encoding="utf-8")
-    print("  dashboard.html: สร้างแล้ว")
+        for route, fname in (("/dashboard", "dashboard.html"), ("/ims", "ims.html")):
+            r = c.get(route)
+            if r.status_code != 200:
+                raise SampleDataRefused(
+                    f"หน้า {route} ตอบ HTTP {r.status_code} — ยกเลิกทั้งชุด")
+            page = r.get_data(as_text=True).replace('"/static/', '"static/')
+            # ในเว็บ static เป็นไฟล์ ไม่ใช่ route
+            page = page.replace('href="/dashboard"', 'href="dashboard.html"')
+            page = page.replace('href="/ims"', 'href="ims.html"')
+            page = page.replace('href="/staff"', 'href="staff.html"')
+            page = page.replace('href="/"', 'href="index.html"')
+            (DIST / fname).write_text(page, encoding="utf-8")
+            print(f"  {fname}: สร้างแล้ว")
 
     # ข้อมูลเรือ 2 ชุด: สาธารณะ (ไม่มี shipper) และ staff (เต็ม)
     import app as _app

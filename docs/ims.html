@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan time for IMS — LNG Vessel Schedule</title>
+<link rel="icon" href="static/img/ship_berth1.png">
+<link rel="stylesheet" href="static/fonts.css">
+<script src="static/unlock.js"></script>
+<style>
+  :root {
+    --red: #C81E1E; --navy: #1A2340;
+    --ink: #222; --muted: #6b7280; --rule: #e0e2ee; --card: #fff; --ground: #F2F3F9;
+
+    /* จานสีกราฟ — ผ่านการตรวจ contrast/ตาบอดสีมาแล้ว (ดู dataviz validator)
+       ใช้แค่ 3 สี: เวลาจริง / เวลาตามแผน / เกินเกณฑ์ */
+    --c-actual: #6a4ce2;   /* ม่วง — Actual */
+    --c-plan:   #1fc8c3;   /* เทอร์ควอยซ์ — Plan */
+    --c-over:   #dc3c3d;   /* แดง — เกินเกณฑ์ (สถานะ ไม่ใช่สีประจำชุดข้อมูล) */
+    --c-limit:  #5a6ba0;   /* เส้นเกณฑ์ — เป็นเส้นอ้างอิง ไม่ใช่ชุดข้อมูล */
+    --grid:     #e7e7e7;
+    --axis:     #c2c2c2;
+    --ink2:     #666;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-ui); background: var(--ground); color: var(--ink); }
+  a { color: var(--navy); }
+
+  /* ── ประตูรหัสผ่าน (ชุดเดียวกับ Calendar for Staff / Dashboard) ── */
+  #gate {
+    position: fixed; inset: 0; z-index: 50; background: var(--navy);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #gate .box {
+    background: #fff; border-radius: 12px; padding: 30px 28px;
+    width: 100%; max-width: 360px; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+  }
+  #gate h1 { font-size: 1.1rem; color: var(--navy); margin-bottom: 4px; }
+  #gate p.sub { font-size: .82rem; color: var(--muted); margin-bottom: 18px; }
+  #gate input {
+    width: 100%; padding: 11px 13px; font-size: 1rem; margin-bottom: 12px;
+    border: 1px solid #ccc; border-radius: 6px;
+  }
+  #gate button {
+    width: 100%; padding: 11px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--red); color: #fff; font-size: .95rem; font-weight: 700;
+  }
+  #gate button:hover { background: #a81818; }
+  #gate .err { color: var(--red); font-size: .85rem; margin-bottom: 10px; display: none; }
+  #gate .back { display: block; text-align: center; margin-top: 14px; font-size: .82rem; color: #888; }
+  body.locked { overflow: hidden; }
+  body.locked #main { display: none; }
+
+  /* ── หัวเว็บ ── */
+  header.topbar {
+    background: var(--navy); color: #fff; padding: 10px 24px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  header.topbar h1 { font-size: 1.15rem; font-weight: 600; }
+  header.topbar nav { margin-left: auto; display: flex; gap: 16px; font-size: .85rem; }
+  header.topbar nav a { color: #cdd4e8; text-decoration: none; }
+  header.topbar nav a:hover { color: #fff; }
+
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 16px 24px 50px; }
+
+  /* ── แถบตัวกรอง — มีแถบเดียว คุมกราฟทั้งสามพร้อมกัน ── */
+  .bar {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--rule); border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 16px;
+  }
+  .bar label { font-size: .85rem; color: #555; }
+  .bar select {
+    padding: 6px 10px; border: 1px solid #ccc; border-radius: 5px;
+    font-family: inherit; font-size: .92rem; background: #fff; cursor: pointer;
+  }
+  .bar .spacer { margin-left: auto; font-size: .82rem; color: var(--muted); }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  .presets button {
+    padding: 6px 12px; border: 1px solid var(--rule); border-radius: 14px;
+    background: #fff; color: #555; font-family: inherit; font-size: .8rem; cursor: pointer;
+  }
+  .presets button:hover { background: #eef1f6; border-color: #c3cad6; }
+  .presets button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .bar .sep { width: 1px; align-self: stretch; background: var(--rule); }
+
+  /* ── การ์ดกราฟ ── */
+  .panel {
+    background: var(--card); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .panel h2 { font-size: 1rem; color: var(--navy); margin-bottom: 2px; }
+  .panel .sub { font-size: .8rem; color: var(--muted); margin-bottom: 14px; }
+
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpis .k {
+    border: 1px solid var(--rule); border-radius: 8px; padding: 8px 14px;
+    background: #fff; min-width: 108px;
+  }
+  .kpis .k b { font-size: 1.35rem; display: block; line-height: 1.2; color: var(--navy); }
+  .kpis .k b .u { font-size: .72rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
+  .kpis .k span { font-size: .75rem; color: var(--muted); }
+  .kpis .k.good b { color: #0a7d1c; }
+  .kpis .k.over b { color: var(--c-over); }
+
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: .8rem; color: var(--ink2); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend i.line { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--c-limit); vertical-align: 4px; }
+
+  .chart-scroll { overflow-x: auto; position: relative; }
+  .chart-scroll svg { display: block; width: 100%; height: auto; }
+
+  svg .grid  { stroke: var(--grid); stroke-width: 1; }
+  svg .axis  { stroke: var(--axis); stroke-width: 1; }
+  svg .tick  { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg .cat   { fill: var(--ink2); font-size: 10.5px; }
+  svg .cat.name { fill: #333; font-weight: 600; font-size: 11px; }
+  svg .vlab  { fill: #333; font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg .vlab.over { fill: var(--c-over); font-weight: 700; }
+  svg .limit { stroke: var(--c-limit); stroke-width: 2; fill: none; stroke-linejoin: round; }
+  svg .limlab { fill: var(--c-limit); font-size: 10.5px; font-weight: 600; }
+  svg .band:hover rect.hit, svg .band.on rect.hit { fill: rgba(26,35,64,.05); }
+
+  .tip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity .08s;
+    background: #1A2340; color: #fff; border-radius: 7px; padding: 8px 11px;
+    font-size: .78rem; line-height: 1.6; white-space: nowrap; z-index: 5;
+    box-shadow: 0 4px 16px rgba(0,0,0,.25);
+  }
+  .tip b { font-size: .83rem; }
+  .tip .r { display: flex; gap: 10px; justify-content: space-between; }
+  .tip .r i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+  .tip .r span { font-variant-numeric: tabular-nums; }
+
+  details.tbl { margin-top: 14px; }
+  details.tbl summary {
+    cursor: pointer; font-size: .82rem; color: var(--navy); padding: 6px 0;
+    list-style: none;
+  }
+  details.tbl summary::before { content: '▸ '; }
+  details.tbl[open] summary::before { content: '▾ '; }
+  .tablewrap { overflow-x: auto; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  th, td {
+    padding: 7px 12px; border-bottom: 1px solid #eceff4; text-align: right;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  thead th { background: var(--navy); color: #fff; font-size: .74rem; border-bottom: 0; }
+  .imstbl th:nth-child(-n+3), .imstbl td:nth-child(-n+3) { text-align: left; }
+  tbody tr:nth-child(even) td { background: #f8f9fb; }
+  td.bad { color: var(--c-over); font-weight: 700; }
+  tr.badrow td:first-child { box-shadow: inset 3px 0 0 var(--c-over); }
+
+  .note { font-size: .78rem; color: #888; margin-top: 10px; line-height: 1.6; }
+  .empty { color: #999; font-size: .9rem; padding: 26px 0; text-align: center; }
+
+  @media (max-width: 760px) {
+    .wrap { padding: 12px 12px 36px; }
+    header.topbar { padding: 10px 14px; }
+    header.topbar nav { margin-left: 0; width: 100%; }
+    .panel { padding: 14px 12px; }
+    .kpis .k b { font-size: 1.15rem; }
+  }
+</style>
+</head>
+<body class="locked">
+
+<div id="gate">
+  <form class="box" id="gate-form">
+    <h1>🔒 Plan time for IMS</h1>
+    <p class="sub">หน้านี้สำหรับผู้ที่มีรหัสผ่านเท่านั้น</p>
+    <div class="err" id="gate-err">รหัสผ่านไม่ถูกต้อง</div>
+    <input type="password" id="gate-pw" placeholder="รหัสผ่าน" autocomplete="current-password" autofocus>
+    <button type="submit">เข้าดูหน้านี้</button>
+    <a class="back" href="index.html">← กลับไปหน้าตารางเรือ</a>
+  </form>
+</div>
+
+<div id="main">
+  <header class="topbar">
+    <h1>⏱ Plan time for IMS</h1>
+    <nav>
+      <a href="staff.html">📅 Calendar for Staff</a>
+      <a href="dashboard.html">📊 Dashboard</a>
+      <a href="index.html">ปฏิทินสาธารณะ</a>
+      <a href="#" id="lock-btn">ล็อกหน้านี้</a>
+    </nav>
+  </header>
+
+  <div class="wrap">
+    <div class="bar">
+      <label>ปี <select id="sel-year"></select></label>
+      <label>จาก <select id="sel-from"></select></label>
+      <label>ถึง <select id="sel-to"></select></label>
+      <span class="presets">
+        <button type="button" data-preset="this">เดือนนี้</button>
+        <button type="button" data-preset="ytd">ถึงเดือนนี้</button>
+        <button type="button" data-preset="all">ทั้งปี</button>
+      </span>
+      <span class="sep"></span>
+      <span class="presets">
+        <button type="button" data-view="ship">รายลำ</button>
+        <button type="button" data-view="month">เฉลี่ยรายเดือน</button>
+      </span>
+      <div class="spacer" id="range-label"></div>
+    </div>
+
+    <div class="panel">
+      <h2>1 · Overall time</h2>
+      <div class="sub">เวลาขนถ่ายรวมต่อลำ — Actual Laytime เทียบ Plan Laytime และเพดาน TUA</div>
+      <div class="kpis" id="k1"></div>
+      <div class="legend">
+        <span><i style="background:var(--c-actual)"></i>Actual Laytime</span>
+        <span><i style="background:var(--c-plan)"></i>Plan Laytime</span>
+        <span><i class="line"></i>TUA (เพดานเวลา)</span>
+        <span><i style="background:var(--c-over)"></i>Actual เกิน TUA</span>
+      </div>
+      <div class="chart-scroll" id="c1"><div class="tip" id="t1"></div></div>
+      <details class="tbl"><summary>ดูเป็นตาราง</summary>
+        <div class="tablewrap" id="tb1"></div>
+      </details>
+      <div class="note" id="n1"></div>
+    </div>
+
+    <div class="panel">
+      <h2>2 · First stage time</h2>
+      <div class="sub">All Fast – Start Ramp Up · Avg. Time by Period = 6.0 hr</div>
+      <div class="kpis" id="k2"></div>
+      <div class="legend">
+        <span><i style="background:var(--c-actual)"></i>เวลาจริง</span>
+        <span><i class="line"></i>Avg. Time by Period 6.0 hr</span>
+        <span><i style="background:var(--c-over)"></i>เกินเกณฑ์</span>
+      </div>
+      <div class="chart-scroll" id="c2"><div class="tip" id="t2"></div></div>
+      <details class="tbl"><summary>ดูเป็นตาราง</summary>
+        <div class="tablewrap" id="tb2"></div>
+      </details>
+      <div class="note" id="n2"></div>
+    </div>
+
+    <div class="panel">
+      <h2>3 · Final stage time</h2>
+      <div class="sub">Completed Ramp Down – Disconnect Arm · Avg. Time by Period = 3.5 hr</div>
+      <div class="kpis" id="k3"></div>
+      <div class="legend">
+        <span><i style="background:var(--c-actual)"></i>เวลาจริง</span>
+        <span><i class="line"></i>Avg. Time by Period 3.5 hr</span>
+        <span><i style="background:var(--c-over)"></i>เกินเกณฑ์</span>
+      </div>
+      <div class="chart-scroll" id="c3"><div class="tip" id="t3"></div></div>
+      <details class="tbl"><summary>ดูเป็นตาราง</summary>
+        <div class="tablewrap" id="tb3"></div>
+      </details>
+      <div class="note" id="n3"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ── ประตูรหัสผ่าน (ปลดล็อกร่วมกับ Calendar for Staff และ Dashboard) ──
+  function unlock() {
+    document.body.classList.remove('locked');
+    document.getElementById('gate').style.display = 'none';
+    start();
+  }
+  if (LNGLock.isUnlocked()) unlock();
+
+  document.getElementById('gate-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    LNGLock.tryPassword(document.getElementById('gate-pw').value).then(function (ok) {
+      if (ok) { unlock(); return; }
+      document.getElementById('gate-err').style.display = 'block';
+      document.getElementById('gate-pw').value = '';
+      document.getElementById('gate-pw').focus();
+    });
+  });
+  document.getElementById('lock-btn').addEventListener('click', function (e) {
+    e.preventDefault();
+    LNGLock.lock();
+    location.reload();
+  });
+
+  // ── ค่าคงที่ ────────────────────────────────────────────────────
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var STD_FIRST = 6.0;     // Avg. Time by Period ของ First stage
+  var STD_FINAL = 3.5;     // Avg. Time by Period ของ Final stage
+  var LABEL_MAX = 14;      // เกินจำนวนนี้ไม่ติดตัวเลขบนทุกแท่ง (รก)
+  var AUTO_MONTH = 20;     // เกินจำนวนลำนี้ ให้สลับไปมุมมองเฉลี่ยรายเดือนเอง
+
+  var DATA = null, started = false;
+  var view = 'auto';       // auto | ship | month
+  var viewEff = 'ship';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c];
+    });
+  }
+  function h1(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1); }
+  function h2(v) { return v == null ? '–' : (Math.round(v * 100) / 100).toFixed(2); }
+  function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  /* ตัดข้อความยาวเป็นหลายบรรทัดตามจำนวนตัวอักษรที่แท่งกว้างพอรับได้ */
+  function wrap(text, maxChars, maxLines) {
+    var words = String(text || '').split(/\s+/).filter(Boolean), lines = [], cur = '';
+    words.forEach(function (w) {
+      if (!cur) { cur = w; return; }
+      if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w;
+      else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = clip(lines[maxLines - 1] + '…', maxChars);
+    }
+    return lines.map(function (l) { return clip(l, maxChars); });
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    fetch('vessels-staff.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { DATA = j; initBar(); })
+      .catch(function (e) {
+        console.error('IMS init failed', e);
+        document.getElementById('c1').insertAdjacentHTML('beforeend',
+          '<p class="empty" style="color:#a66">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</p>');
+      });
+  }
+
+  // ── แถบตัวกรอง ─────────────────────────────────────────────────
+  function initBar() {
+    var ys = Array.from(new Set(DATA.map(function (r) { return r.y; }))).sort();
+    var selY = document.getElementById('sel-year');
+    selY.innerHTML = ys.map(function (y) { return '<option value="' + y + '">' + y + '</option>'; }).join('');
+    var now = new Date();
+    selY.value = ys.indexOf(now.getFullYear()) >= 0 ? now.getFullYear() : ys[ys.length - 1];
+
+    var opts = MON.map(function (m, i) {
+      return '<option value="' + (i + 1) + '">' + m + '</option>';
+    }).join('');
+    document.getElementById('sel-from').innerHTML = opts;
+    document.getElementById('sel-to').innerHTML = opts;
+
+    selY.addEventListener('change', function () { applyPreset('this'); });
+    document.getElementById('sel-from').addEventListener('change', function () {
+      var f = +document.getElementById('sel-from').value;
+      if (f > +document.getElementById('sel-to').value) document.getElementById('sel-to').value = f;
+      markPreset(null); draw();
+    });
+    document.getElementById('sel-to').addEventListener('change', function () {
+      var t = +document.getElementById('sel-to').value;
+      if (t < +document.getElementById('sel-from').value) document.getElementById('sel-from').value = t;
+      markPreset(null); draw();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.bar button[data-preset]'), function (b) {
+      b.addEventListener('click', function () { applyPreset(b.dataset.preset); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.bar button[data-view]'), function (b) {
+      b.addEventListener('click', function () { view = b.dataset.view; draw(); });
+    });
+
+    // ตั้งต้นที่เดือนล่าสุดที่มีข้อมูลเวลา — สไลด์ IMS ดูทีละเดือน
+    var last = null;
+    DATA.forEach(function (r) {
+      if (r.y === +selY.value && (r.ala || r.ru || r.rd)) {
+        if (last === null || r.m > last) last = r.m;
+      }
+    });
+    if (last) {
+      document.getElementById('sel-from').value = last;
+      document.getElementById('sel-to').value = last;
+      markPreset(null); draw();
+    } else {
+      applyPreset('this');
+    }
+  }
+
+  function markPreset(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('.bar button[data-preset]'), function (b) {
+      b.classList.toggle('on', b.dataset.preset === name);
+    });
+  }
+
+  function applyPreset(name) {
+    var now = new Date();
+    var y = +document.getElementById('sel-year').value;
+    var cur = (y === now.getFullYear()) ? now.getMonth() + 1 : 12;
+    var f = 1, t = 12;
+    if (name === 'ytd')  { f = 1;   t = cur; }
+    if (name === 'this') { f = cur; t = cur; }
+    document.getElementById('sel-from').value = f;
+    document.getElementById('sel-to').value = t;
+    markPreset(name);
+    draw();
+  }
+
+  // ── เตรียมข้อมูลตามช่วงที่เลือก ────────────────────────────────
+  function slice() {
+    var y = +document.getElementById('sel-year').value;
+    var f = +document.getElementById('sel-from').value;
+    var t = +document.getElementById('sel-to').value;
+    var rows = DATA.filter(function (r) { return r.y === y && r.m >= f && r.m <= t; })
+      .sort(function (a, b) { return (a.m - b.m) || (a.d - b.d); });
+    var span = (f === t) ? MON[f - 1] : (MON[f - 1] + '–' + MON[t - 1]);
+    var nM = t - f + 1;
+    return { y: y, f: f, t: t, rows: rows,
+             txt: y + ' · ' + span + (nM === 12 ? ' (ทั้งปี)' : ' (' + nM + ' เดือน)') };
+  }
+
+  function draw() {
+    var S = slice();
+    document.getElementById('range-label').textContent = S.txt;
+
+    viewEff = view === 'auto' ? (S.rows.length <= AUTO_MONTH ? 'ship' : 'month') : view;
+    Array.prototype.forEach.call(document.querySelectorAll('.bar button[data-view]'), function (b) {
+      b.classList.toggle('on', b.dataset.view === viewEff);
+    });
+
+    drawOverall(S);
+    drawStage(S, 2, 'ru', STD_FIRST, 'All Fast – Start Ramp Up');
+    drawStage(S, 3, 'rd', STD_FINAL, 'Completed Ramp Down – Disconnect Arm');
+  }
+
+  /* จัดกลุ่มเป็นรายเดือนแล้วเฉลี่ย — ใช้เมื่อช่วงยาวจนแสดงรายลำไม่ไหว */
+  function byMonth(rows, keys) {
+    var map = {};
+    rows.forEach(function (r) {
+      var m = map[r.m] || (map[r.m] = { m: r.m, n: 0 });
+      var any = false;
+      keys.forEach(function (k) {
+        if (typeof r[k] === 'number' && r[k] > 0) { (m[k] || (m[k] = [])).push(r[k]); any = true; }
+      });
+      if (any) m.n++;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return a.m - b.m; });
+  }
+
+  // ── กราฟ 1: Overall time ───────────────────────────────────────
+  function drawOverall(S) {
+    var items, note = '';
+    if (viewEff === 'month') {
+      items = byMonth(S.rows, ['ala', 'pla', 'tua']).map(function (g) {
+        return { l1: MON[g.m - 1], l2: S.y + ' · ' + g.n + ' ลำ',
+                 a: avg(g.ala || []), p: avg(g.pla || []), lim: avg(g.tua || []), n: g.n };
+      }).filter(function (r) { return r.a != null || r.p != null; });
+      note = 'มุมมองเฉลี่ยรายเดือน — แต่ละแท่งคือค่าเฉลี่ยของเรือทุกลำในเดือนนั้น';
+    } else {
+      items = S.rows.filter(function (r) { return r.ala || r.pla; }).map(function (r) {
+        return { l1: r.v, l2: (r.cust || r.t1 || ''), l3: (r.nom || ''),
+                 full: r.v, day: r.d + ' ' + MON[r.m - 1],
+                 a: r.ala || null, p: r.pla || null, lim: r.tua || null };
+      });
+    }
+    items.forEach(function (r) { r.over = (r.a != null && r.lim != null && r.a > r.lim); });
+
+    var withA = items.filter(function (r) { return r.a != null; });
+    var over = withA.filter(function (r) { return r.over; });
+    var saved = items.filter(function (r) { return r.a != null && r.p != null; })
+                     .map(function (r) { return r.p - r.a; });
+
+    document.getElementById('k1').innerHTML =
+      kpi('', withA.length, viewEff === 'month' ? 'เดือนที่มีข้อมูล' : 'ลำที่มีข้อมูล') +
+      kpi('', h1(avg(withA.map(function (r) { return r.a; }))), 'Actual เฉลี่ย', 'hr') +
+      kpi('', h1(avg(items.filter(function (r) { return r.p != null; }).map(function (r) { return r.p; }))), 'Plan เฉลี่ย', 'hr') +
+      kpi(avg(saved) > 0 ? 'good' : '', (avg(saved) == null ? '–' : (avg(saved) >= 0 ? '−' : '+') + h1(Math.abs(avg(saved)))), 'เร็วกว่าแผนเฉลี่ย', 'hr') +
+      kpi(over.length ? 'over' : 'good', over.length, 'เกินเพดาน TUA');
+
+    render({
+      box: 'c1', tip: 't1', items: items,
+      series: [{ k: 'a', name: 'Actual Laytime', color: 'var(--c-actual)' },
+               { k: 'p', name: 'Plan Laytime',   color: 'var(--c-plan)' }],
+      limitName: 'TUA', labelAll: false
+    });
+
+    document.getElementById('tb1').innerHTML = items.length ? table(
+      viewEff === 'month' ? ['เดือน', '', 'จำนวนลำ'] : ['วันที่', 'ชื่อเรือ', 'Cargo No.'],
+      ['Actual Laytime', 'Plan Laytime', 'TUA', 'Actual − Plan'],
+      items.map(function (r) {
+        return { head: viewEff === 'month' ? [r.l1, '', r.n] : [r.day, r.full, r.l2],
+                 vals: [h2(r.a), h2(r.p), h2(r.lim),
+                        (r.a != null && r.p != null ? (r.a - r.p >= 0 ? '+' : '') + h2(r.a - r.p) : '–')],
+                 bad: r.over, badCol: 0 };
+      })) : '';
+
+    var notes = [];
+    if (note) notes.push(note);
+    if (over.length) notes.push('⚠ ' + over.length + ' ลำใช้เวลาเกินเพดาน TUA — แท่งสีแดง');
+    var noTime = S.rows.length - (viewEff === 'month' ? S.rows.filter(function (r) { return r.ala || r.pla; }).length : items.length);
+    if (noTime > 0) notes.push(noTime + ' ลำในช่วงนี้ยังไม่มีเวลาขนถ่ายในไฟล์ Excel');
+    document.getElementById('n1').textContent = notes.join(' · ');
+  }
+
+  // ── กราฟ 2 และ 3: ขั้นตอนเดียว เทียบเกณฑ์คงที่ ─────────────────
+  function drawStage(S, idx, key, std, title) {
+    var items, note = '';
+    if (viewEff === 'month') {
+      items = byMonth(S.rows, [key]).map(function (g) {
+        return { l1: MON[g.m - 1], l2: S.y + ' · ' + (g[key] || []).length + ' ลำ',
+                 a: avg(g[key] || []), lim: std, n: (g[key] || []).length };
+      }).filter(function (r) { return r.a != null; });
+      note = 'มุมมองเฉลี่ยรายเดือน — แต่ละแท่งคือค่าเฉลี่ยของเรือทุกลำในเดือนนั้น';
+    } else {
+      items = S.rows.filter(function (r) { return r[key]; }).map(function (r) {
+        return { l1: r.v, l2: (r.cust || r.t1 || ''), l3: (r.nom || ''),
+                 full: r.v, day: r.d + ' ' + MON[r.m - 1], a: r[key], lim: std };
+      });
+    }
+    items.forEach(function (r) { r.over = r.a > std; });
+
+    var over = items.filter(function (r) { return r.over; });
+    var pct = items.length ? Math.round((items.length - over.length) / items.length * 100) : null;
+
+    document.getElementById('k' + idx).innerHTML =
+      kpi('', items.length, viewEff === 'month' ? 'เดือนที่มีข้อมูล' : 'ลำที่มีข้อมูล') +
+      kpi('', h1(avg(items.map(function (r) { return r.a; }))), 'เฉลี่ย', 'hr') +
+      kpi('', h1(std), 'เกณฑ์มาตรฐาน', 'hr') +
+      kpi(over.length ? 'over' : 'good', over.length, 'เกินเกณฑ์') +
+      kpi(pct === 100 ? 'good' : '', pct == null ? '–' : pct + '%', 'ดีกว่าเกณฑ์');
+
+    render({
+      box: 'c' + idx, tip: 't' + idx, items: items,
+      series: [{ k: 'a', name: 'เวลาจริง', color: 'var(--c-actual)' }],
+      limitName: 'Avg. Time by Period', flatLimit: std, yMin: Math.max(8, std + 2),
+      labelAll: items.length <= LABEL_MAX
+    });
+
+    document.getElementById('tb' + idx).innerHTML = items.length ? table(
+      viewEff === 'month' ? ['เดือน', '', 'จำนวนลำ'] : ['วันที่', 'ชื่อเรือ', 'Cargo No.'],
+      [title + ' (hr)', 'เกณฑ์ (hr)', 'ส่วนต่าง'],
+      items.map(function (r) {
+        return { head: viewEff === 'month' ? [r.l1, '', r.n] : [r.day, r.full, r.l2],
+                 vals: [h2(r.a), h1(std), (r.a - std >= 0 ? '+' : '') + h2(r.a - std)],
+                 bad: r.over, badCol: 0 };
+      })) : '';
+
+    var notes = [];
+    if (note) notes.push(note);
+    notes.push(over.length
+      ? '⚠ ' + over.length + ' รายการเกินเกณฑ์ ' + h1(std) + ' hr — แท่งสีแดง'
+      : 'ทุกรายการในช่วงนี้ดีกว่าเกณฑ์ ' + h1(std) + ' hr');
+    document.getElementById('n' + idx).textContent = notes.join(' · ');
+  }
+
+  function kpi(cls, val, label, unit) {
+    return '<div class="k ' + cls + '"><b>' + val +
+      (unit ? '<span class="u">' + unit + '</span>' : '') +
+      '</b><span>' + label + '</span></div>';
+  }
+
+  // ── ตารางประกอบ (ทางเลือกอ่านค่าแทน tooltip) ───────────────────
+  function table(headCols, valCols, rows) {
+    var h = '<table class="imstbl"><thead><tr>' +
+      headCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
+      valCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
+      '</tr></thead><tbody>';
+    return h + rows.map(function (r) {
+      return '<tr' + (r.bad ? ' class="badrow"' : '') + '>' +
+        r.head.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') +
+        r.vals.map(function (c, i) {
+          return '<td' + (r.bad && i === r.badCol ? ' class="bad"' : '') + '>' + esc(c) + '</td>';
+        }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+  }
+
+  /* ── ตัววาดกราฟแท่ง ───────────────────────────────────────────
+     - แกน y แกนเดียวเสมอ หน่วยชั่วโมง (ไม่ใช้สองแกน)
+     - เส้นเกณฑ์เป็นเส้นอ้างอิง ไม่ใช่ชุดข้อมูล จึงใช้สีกลาง
+     - แท่งที่เกินเกณฑ์เปลี่ยนเป็นสีสถานะ พร้อมติดตัวเลขกำกับเสมอ  */
+  function render(cfg) {
+    var box = document.getElementById(cfg.box);
+    var tip = document.getElementById(cfg.tip);
+    var items = cfg.items;
+    box.querySelectorAll('svg').forEach(function (n) { n.remove(); });
+    var old = box.querySelector('.empty');
+    if (old) old.remove();
+
+    if (!items.length) {
+      box.insertAdjacentHTML('beforeend', '<p class="empty">ช่วงนี้ยังไม่มีข้อมูลเวลาขนถ่าย</p>');
+      tip.style.opacity = 0;
+      return;
+    }
+
+    var ser = cfg.series;
+    var padT = 22, padB = (viewEff === 'month' ? 46 : 74), padL = 44, padR = 26;
+    var band = Math.max(ser.length * 22 + 26, viewEff === 'month' ? 78 : 92);
+    var plotW = items.length * band;
+    var W = padL + plotW + padR, plotH = 268, H = padT + plotH + padB;
+
+    // แกน y — ปัดขึ้นเป็นขั้นสวย ๆ จากค่าสูงสุดที่ต้องแสดงจริง
+    var peak = 0;
+    items.forEach(function (r) {
+      ser.forEach(function (s) { if (r[s.k] > peak) peak = r[s.k]; });
+      if (r.lim > peak) peak = r.lim;
+    });
+    peak = Math.max(peak, cfg.yMin || 0);
+    var step = peak <= 10 ? 2 : (peak <= 24 ? 6 : 10);
+    var yMax = Math.ceil(peak / step) * step || step;
+    var y = function (v) { return padT + plotH - (v / yMax) * plotH; };
+
+    /* ความกว้างขั้นต่ำต่อหนึ่งแท่ง — จอกว้างกราฟจะย่อพอดีการ์ด
+       จอแคบจะเลื่อนแนวนอนแทนการบีบจนอ่านป้ายไม่ออก */
+    var minW = Math.min(W, items.length * 64 + padL + padR);
+    var svg = ['<svg viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' + minW +
+               'px" role="img">'];
+
+    // เส้นกริดและสเกล
+    for (var g = 0; g <= yMax; g += step) {
+      svg.push('<line class="grid" x1="' + padL + '" y1="' + y(g) + '" x2="' + (W - padR) + '" y2="' + y(g) + '"/>');
+      svg.push('<text class="tick" x="' + (padL - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>');
+    }
+    svg.push('<text class="tick" x="' + (padL - 8) + '" y="' + (padT - 8) + '" text-anchor="end">hr</text>');
+    svg.push('<line class="axis" x1="' + padL + '" y1="' + y(0) + '" x2="' + (W - padR) + '" y2="' + y(0) + '"/>');
+
+    // แท่ง
+    var bw = Math.min(26, (band - 18) / ser.length);
+    items.forEach(function (r, i) {
+      var cx = padL + i * band + band / 2;
+      var x0 = cx - (ser.length * bw + (ser.length - 1) * 2) / 2;
+      svg.push('<g class="band" data-i="' + i + '">');
+      svg.push('<rect class="hit" x="' + (padL + i * band) + '" y="' + padT +
+               '" width="' + band + '" height="' + plotH + '" fill="transparent"/>');
+      ser.forEach(function (s, si) {
+        var v = r[s.k];
+        if (v == null) return;
+        var bx = x0 + si * (bw + 2), by = y(v), bh = Math.max(1, y(0) - by);
+        var fill = (s.k === 'a' && r.over) ? 'var(--c-over)' : s.color;
+        svg.push('<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) +
+                 '" height="' + bh.toFixed(1) + '" rx="4" fill="' + fill + '"/>');
+        // ปิดมุมโค้งด้านฐานให้แท่งยึดกับเส้นศูนย์
+        if (bh > 5) svg.push('<rect x="' + bx.toFixed(1) + '" y="' + (y(0) - 4).toFixed(1) +
+                 '" width="' + bw.toFixed(1) + '" height="4" fill="' + fill + '"/>');
+        // ติดตัวเลขเมื่อแท่งไม่เยอะ หรือเมื่อแท่งนั้นเกินเกณฑ์
+        if (s.k === 'a' && (cfg.labelAll || r.over)) {
+          svg.push('<text class="vlab' + (r.over ? ' over' : '') + '" x="' + cx.toFixed(1) +
+                   '" y="' + (by - 7).toFixed(1) + '" text-anchor="middle">' +
+                   (r.over ? '▲ ' : '') + h1(v) + '</text>');
+        }
+      });
+      svg.push('</g>');
+    });
+
+    // เส้นเกณฑ์ — คงที่ก็ลากเส้นเดียว ไม่คงที่ก็เป็นเส้นขั้นบันไดตามลำ
+    if (cfg.flatLimit != null) {
+      var ly = y(cfg.flatLimit);
+      svg.push('<line class="limit" x1="' + padL + '" y1="' + ly + '" x2="' + (W - padR) + '" y2="' + ly + '"/>');
+      svg.push('<text class="limlab" x="' + (W - padR) + '" y="' + (ly - 7) + '" text-anchor="end">' +
+               esc(cfg.limitName) + ' ' + h1(cfg.flatLimit) + ' hr</text>');
+    } else if (items.some(function (r) { return r.lim != null; })) {
+      var d = [], seen = false;
+      items.forEach(function (r, i) {
+        if (r.lim == null) return;
+        var xa = padL + i * band + 10, xb = padL + (i + 1) * band - 10, ly2 = y(r.lim);
+        d.push((seen ? 'L' + xa + ' ' + ly2 : 'M' + xa + ' ' + ly2) + ' L' + xb + ' ' + ly2);
+        seen = true;
+      });
+      svg.push('<path class="limit" d="' + d.join(' ') + '"/>');
+      var first = items.find(function (r) { return r.lim != null; });
+      svg.push('<text class="limlab" x="' + (padL + 10) + '" y="' + (y(first.lim) - 7) + '">' +
+               esc(cfg.limitName) + '</text>');
+    }
+
+    // ป้ายแกน x
+    var maxCh = Math.max(7, Math.floor((band - 12) / 5.9));
+    items.forEach(function (r, i) {
+      var cx = padL + i * band + band / 2, ty = y(0) + 16;
+      wrap(r.l1, maxCh, 2).forEach(function (ln) {
+        svg.push('<text class="cat name" x="' + cx.toFixed(1) + '" y="' + ty +
+                 '" text-anchor="middle">' + esc(ln) + '</text>');
+        ty += 13;
+      });
+      if (r.l2) {
+        svg.push('<text class="cat" x="' + cx.toFixed(1) + '" y="' + (ty + 1) +
+                 '" text-anchor="middle">' + esc(clip(r.l2, maxCh + 1)) + '</text>');
+        ty += 14;
+      }
+      if (r.l3) svg.push('<text class="cat" x="' + cx.toFixed(1) + '" y="' + (ty + 1) +
+               '" text-anchor="middle">' + esc(r.l3) + '</text>');
+    });
+
+    svg.push('</svg>');
+    box.insertAdjacentHTML('beforeend', svg.join(''));
+
+    // ── tooltip ──
+    var svgEl = box.querySelector('svg');
+    svgEl.querySelectorAll('g.band').forEach(function (gEl) {
+      var r = items[+gEl.dataset.i];
+      gEl.addEventListener('mousemove', function (ev) {
+        var rows = ser.map(function (s) {
+          return '<div class="r"><span><i style="background:' +
+            ((s.k === 'a' && r.over) ? 'var(--c-over)' : s.color) + '"></i>' + esc(s.name) +
+            '</span><span>' + h2(r[s.k]) + ' hr</span></div>';
+        });
+        if (r.lim != null) rows.push('<div class="r"><span>' + esc(cfg.limitName) +
+          '</span><span>' + h1(r.lim) + ' hr</span></div>');
+        if (r.over) rows.push('<div class="r" style="color:#ffb4b4">▲ เกินเกณฑ์</div>');
+        tip.innerHTML = '<b>' + esc(r.full || r.l1) + '</b>' +
+          (r.day ? '<div style="opacity:.7">' + esc(r.day) + (r.l2 ? ' · ' + esc(r.l2) : '') + '</div>' : '') +
+          (viewEff === 'month' && r.n ? '<div style="opacity:.7">' + r.n + ' ลำ</div>' : '') +
+          rows.join('');
+        tip.style.opacity = 1;
+        var br = box.getBoundingClientRect();
+        var x = ev.clientX - br.left + box.scrollLeft + 14;
+        if (x + tip.offsetWidth > box.scrollLeft + br.width) x -= tip.offsetWidth + 28;
+        tip.style.left = x + 'px';
+        tip.style.top = Math.max(0, ev.clientY - br.top - tip.offsetHeight - 10) + 'px';
+      });
+      gEl.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    });
+  }
+})();
+</script>
+</body>
+</html>

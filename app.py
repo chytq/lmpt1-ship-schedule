@@ -323,6 +323,7 @@ def _calendar_page(pub):
         excel_name=excel.name if excel else None,
         is_sample=(source_kind == "sample"),
         dashboard_href=url_for("dashboard"),
+        ims_href=url_for("ims"),
         staff_href=url_for("staff"),
         public_href=url_for("index"),
         holidays=holidays_for(year, month),
@@ -362,6 +363,9 @@ def vessels_payload(years, public=False):
                 row.update({
                     "sh": v["shipper"], "nom": v["nom"], "cust": v["cargo_cust"],
                     "qty": v["qty"], "act": v["qty_actual"], "den": v["density"],
+                    # เวลาขนถ่าย (ชม.) สำหรับหน้า Plan time for IMS
+                    "tua": v["tua"], "pla": v["plan_lay"], "ala": v["act_lay"],
+                    "ru": v["t_rampup"], "rd": v["t_rampdn"],
                 })
             out.append(row)
     return out
@@ -372,7 +376,17 @@ def dashboard():
     # หน้านี้ล็อกด้วยรหัสผ่านฝั่งเบราว์เซอร์ (ดู dashboard.html)
     return render_template("dashboard.html",
                            home_href=url_for("index"),
-                           staff_href=url_for("staff"))
+                           staff_href=url_for("staff"),
+                           ims_href=url_for("ims"))
+
+
+@app.route("/ims")
+def ims():
+    # ใช้รหัสผ่านชุดเดียวกับ Calendar for Staff / Dashboard (static/unlock.js)
+    return render_template("ims.html",
+                           home_href=url_for("index"),
+                           staff_href=url_for("staff"),
+                           dashboard_href=url_for("dashboard"))
 
 
 @app.route("/vessels.json")
