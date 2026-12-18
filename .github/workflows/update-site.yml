@@ -1,0 +1,128 @@
+# อัปเดตเว็บตารางเรืออัตโนมัติโดยไม่ต้องเปิดเครื่องใคร
+#
+# โหลดไฟล์ Excel ต้นทาง 2 ไฟล์จาก OneDrive/SharePoint -> build static -> commit docs/
+# ต้องตั้ง secret 2 ตัวก่อนถึงจะเริ่มทำงาน (วิธีทำอยู่ใน DEPLOY.md):
+#   WORKPLAN_URL  ลิงก์ดาวน์โหลดตรงของ Work plan for LO.xlsm  (แผนเรือล่วงหน้า)
+#   COCARD_URL    ลิงก์ดาวน์โหลดตรงของ CO Card.xlsm            (ปริมาณ + เวลา IMS)
+name: update site
+
+on:
+  schedule:
+    - cron: '20 * * * *'      # ทุกชั่วโมง นาทีที่ 20 (เวลา UTC)
+  workflow_dispatch:          # กดรันเองได้จากแท็บ Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ยังไม่ได้ตั้ง secret ก็แค่ข้ามรอบนี้ ไม่ทำให้ job แดง
+      # (ไม่งั้นจะมีอีเมลแจ้ง error ทุกชั่วโมงตั้งแต่ก่อนตั้งค่าเสร็จ)
+      - name: ตรวจว่าตั้ง secret แล้วหรือยัง
+        id: cfg
+        env:
+          WORKPLAN_URL: ${{ secrets.WORKPLAN_URL }}
+          COCARD_URL: ${{ secrets.COCARD_URL }}
+        run: |
+          if [ -z "$WORKPLAN_URL" ] || [ -z "$COCARD_URL" ]; then
+            echo "::warning::ยังไม่ได้ตั้ง secret WORKPLAN_URL / COCARD_URL — ข้ามรอบนี้ (ดูวิธีตั้งใน DEPLOY.md)"
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.cfg.outputs.ready == 'yes'
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: ติดตั้ง dependency
+        if: steps.cfg.outputs.ready == 'yes'
+        run: pip install -r requirements.txt
+
+      - name: ดาวน์โหลดไฟล์ Excel ต้นทาง
+        if: steps.cfg.outputs.ready == 'yes'
+        env:
+          WORKPLAN_URL: ${{ secrets.WORKPLAN_URL }}
+          COCARD_URL: ${{ secrets.COCARD_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p _src
+          dl() {
+            name="$1"; url="$2"; out="$3"
+            # -R เอา Last-Modified จาก header มาเป็นเวลาไฟล์ เพื่อให้หน้าเว็บแสดง
+            # "แก้ไขล่าสุด" ตรงของจริง และไม่ให้ไฟล์ดูเหมือนเพิ่งเปลี่ยนทุกชั่วโมง
+            curl -sSLR --fail --retry 3 --retry-delay 5 -o "$out" "$url"
+            # ไฟล์ Excel เป็น zip เสมอ ถ้าลิงก์หมดอายุจะได้หน้า HTML ให้ล็อกอินกลับมาแทน
+            if [ "$(head -c 2 "$out")" != "PK" ]; then
+              echo "::error::$name ดาวน์โหลดมาแล้วไม่ใช่ไฟล์ Excel — ลิงก์น่าจะหมดอายุหรือถูกเพิกถอน"
+              exit 1
+            fi
+            echo "  $name -> $(stat -c%s "$out") ไบต์, แก้ไขล่าสุด $(stat -c%y "$out")"
+          }
+          # ต้องใช้ชื่อไฟล์จริง เพราะหน้าเว็บเอาชื่อไฟล์ไปแสดงให้ผู้ใช้เห็น
+          dl WORKPLAN_URL "$WORKPLAN_URL" "_src/Work plan for LO.xlsm"
+          dl COCARD_URL   "$COCARD_URL"   "_src/CO Card.xlsm"
+
+      - name: ตรวจว่าอ่านไฟล์ได้จริงก่อนแตะเว็บ
+        if: steps.cfg.outputs.ready == 'yes'
+        env:
+          DEFAULT_EXCEL: ${{ github.workspace }}/_src/Work plan for LO.xlsm
+          DEFAULT_COCARD: ${{ github.workspace }}/_src/CO Card.xlsm
+        run: |
+          python - <<'PY'
+          import os, core, app as _app
+          co = _app.cocard_source()
+          assert co is not None, 'หา CO Card ไม่เจอ'
+          idx = core.load_cocard_index(co)
+          print(f'CO Card: {len(idx):,} cargo')
+          # ถ้า CO Card พังแล้วปล่อยผ่าน เว็บจะเงียบ ๆ ใช้ค่าเก่าที่ค้างใน Work plan แทน
+          assert len(idx) > 500, f'CO Card อ่านได้แต่มีแค่ {len(idx)} cargo — ผิดปกติ'
+          years = core.available_years(os.environ['DEFAULT_EXCEL'], _app.DEFAULT_SHEET)
+          print('ปีที่มีข้อมูลใน Work plan:', years)
+          assert years, 'Work plan ไม่มีข้อมูลปีใดเลย'
+          v, _ = core.load_vessels(os.environ['DEFAULT_EXCEL'], _app.DEFAULT_SHEET,
+                                   max(years), range(1, 13), cocard_path=co)
+          hit = sum(1 for x in v if core._cargo_no(x.get('cargo_t1')) in idx)
+          print(f'ปี {max(years)}: {len(v)} ลำ จับคู่ CO Card ได้ {hit} ลำ')
+          assert v and hit, 'จับคู่ cargo กับ CO Card ไม่ได้สักลำ — คอลัมน์อาจย้าย'
+          PY
+
+      - name: สร้างเว็บ
+        if: steps.cfg.outputs.ready == 'yes'
+        env:
+          DEFAULT_EXCEL: ${{ github.workspace }}/_src/Work plan for LO.xlsm
+          DEFAULT_COCARD: ${{ github.workspace }}/_src/CO Card.xlsm
+        run: python build_static.py
+
+      - name: commit ถ้ามีอะไรเปลี่ยน
+        if: steps.cfg.outputs.ready == 'yes'
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs; then
+            echo "ข้อมูลเหมือนเดิม — ไม่ต้อง commit"
+            exit 0
+          fi
+          # ทุกหน้ามีบรรทัด "ไฟล์: ... (แก้ไขล่าสุด ...)" ถ้าต่างแค่บรรทัดนั้น
+          # แปลว่าข้อมูลเหมือนเดิม ไม่ต้องสร้าง commit ให้รกประวัติ
+          if ! git diff -U0 -- docs | grep '^[+-]' | grep -v '^[+-][+-]' \
+               | grep -qv 'แก้ไขล่าสุด'; then
+            echo "ต่างแค่เวลาที่ประทับไว้ — ไม่ commit"
+            git checkout -- docs
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git commit -m "update schedule $(TZ=Asia/Bangkok date '+%Y-%m-%d %H:%M')"
+          git push
+          echo "อัปเดตเว็บแล้ว"

@@ -10,3 +10,4 @@ dist/
 watch.log
 .watch_state.json
 sample/*.xlsx
+_src/
