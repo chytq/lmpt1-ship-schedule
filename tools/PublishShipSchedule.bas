@@ -20,9 +20,8 @@ Private Const GH_REPO    As String = "lmpt1-ship-schedule"
 Private Const GH_FLOW    As String = "update-site.yml"
 Private Const GH_BRANCH  As String = "main"
 
-' วาง fine-grained PAT ตรงนี้ (ขึ้นต้นด้วย github_pat_...)
-' ว่างไว้ = ปิดการส่ง (macro จะทำงานต่อตามปกติ ไม่มีอะไรพัง)
-Private Const GH_TOKEN   As String = ""
+' token ไม่ได้อยู่ในโค้ด เก็บไว้ในตัวไฟล์ Excel - ตั้งค่าด้วย Sub SetToken
+Private Const TOKEN_NAME As String = "_gh_token"
 
 Private Const SHEET_RAW  As String = "Raw data"
 Private Const FIRST_ROW  As Long = 4       ' แถว 1-3 เป็นหัวตาราง
@@ -35,7 +34,7 @@ Private m_diag As String      ' ข้อความวินิจฉัยส
 Public Sub PublishActualVolume()
     On Error GoTo Fail                     ' ห้ามทำให้ขั้นตอนสร้างอีเมลพัง
 
-    If Len(GH_TOKEN) = 0 Then
+    If Len(GetToken()) = 0 Then
         Application.StatusBar = "ยังไม่ได้ตั้ง token - ไม่ได้ส่งขึ้นเว็บ"
         Exit Sub
     End If
@@ -59,7 +58,7 @@ Public Sub PublishActualVolume()
     Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
     http.setTimeouts 5000, 5000, 15000, 30000
     http.Open "POST", url, False
-    http.setRequestHeader "Authorization", "Bearer " & GH_TOKEN
+    http.setRequestHeader "Authorization", "Bearer " & GetToken()
     http.setRequestHeader "Accept", "application/vnd.github+json"
     http.setRequestHeader "X-GitHub-Api-Version", "2022-11-28"
     http.setRequestHeader "Content-Type", "application/json"
@@ -250,13 +249,13 @@ Public Sub TestPublishNow()
     msg = msg & "ข้อมูลที่จะส่ง: " & Len(payload) & " ตัวอักษร" & vbCrLf & _
           Left$(payload, 260) & "..." & vbCrLf & vbCrLf
 
-    If Len(GH_TOKEN) = 0 Then
+    If Len(GetToken()) = 0 Then
         MsgBox msg & "ยังไม่มี token ในโมดูลนี้" & vbCrLf & vbCrLf & _
                "แปลว่า import ไฟล์ผิดตัว ต้องเป็น" & vbCrLf & _
                "PublishShipSchedule.local.bas", vbExclamation, "ทดสอบ - ไม่ผ่าน"
         Exit Sub
     End If
-    msg = msg & "token: มีแล้ว (" & Len(GH_TOKEN) & " ตัวอักษร)" & vbCrLf & vbCrLf
+    msg = msg & "token: มีแล้ว (" & Len(GetToken()) & " ตัวอักษร)" & vbCrLf & vbCrLf
 
     Dim http As Object, body As String
     body = "{""ref"":""" & GH_BRANCH & """,""inputs"":{""cocard"":""" & JsonEsc(payload) & """}}"
@@ -266,7 +265,7 @@ Public Sub TestPublishNow()
     http.setTimeouts 5000, 5000, 15000, 30000
     http.Open "POST", "https://api.github.com/repos/" & GH_OWNER & "/" & GH_REPO & _
               "/actions/workflows/" & GH_FLOW & "/dispatches", False
-    http.setRequestHeader "Authorization", "Bearer " & GH_TOKEN
+    http.setRequestHeader "Authorization", "Bearer " & GetToken()
     http.setRequestHeader "Accept", "application/vnd.github+json"
     http.setRequestHeader "X-GitHub-Api-Version", "2022-11-28"
     http.setRequestHeader "Content-Type", "application/json"
@@ -285,3 +284,41 @@ Oops:
     MsgBox msg & "เกิดข้อผิดพลาดตอนส่ง:" & vbCrLf & _
            Err.Number & " - " & Err.Description, vbCritical, "ทดสอบ - ไม่ผ่าน"
 End Sub
+
+
+'=========================================================================
+' เก็บ token ไว้ในตัวไฟล์ Excel ไม่ใช่ในโค้ด
+' ข้อดี: วางโค้ดทับกี่รอบ token ก็ยังอยู่ และไม่ต้องแก้โค้ดตอนเปลี่ยน token
+' กด Alt+F8 เลือก SetToken เพื่อตั้งค่า แล้วต้องเซฟไฟล์ด้วย
+'=========================================================================
+Public Sub SetToken()
+    Dim t As String
+    t = InputBox("วาง token (ขึ้นต้นด้วย github_pat_)", "ตั้งค่า token เว็บตารางเรือ")
+    t = Trim$(t)
+    If Len(t) = 0 Then Exit Sub
+
+    If Left$(t, 11) <> "github_pat_" Then
+        MsgBox "ไม่ใช่รูปแบบ token - ต้องขึ้นต้นด้วย github_pat_" & vbCrLf & _
+               "ที่วางมาขึ้นต้นด้วย: " & Left$(t, 11), vbExclamation, "ตั้งค่า token"
+        Exit Sub
+    End If
+
+    On Error Resume Next
+    ThisWorkbook.Names(TOKEN_NAME).Delete
+    On Error GoTo 0
+    ThisWorkbook.Names.Add Name:=TOKEN_NAME, RefersTo:="=""" & t & """", Visible:=False
+
+    MsgBox "เก็บ token แล้ว (" & Len(GetToken()) & " ตัวอักษร)" & vbCrLf & vbCrLf & _
+           "อย่าลืมเซฟไฟล์ ไม่งั้นปิดแล้วหาย", vbInformation, "ตั้งค่า token"
+End Sub
+
+
+Private Function GetToken() As String
+    Dim r As String
+    On Error Resume Next
+    r = ThisWorkbook.Names(TOKEN_NAME).RefersTo      ' ได้รูปแบบ ="ค่า"
+    On Error GoTo 0
+    If Len(r) < 3 Then Exit Function
+    If Left$(r, 2) = "=""" Then r = Mid$(r, 3, Len(r) - 3)
+    GetToken = r
+End Function
