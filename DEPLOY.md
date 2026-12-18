@@ -109,16 +109,33 @@ GitHub > Settings > Developer settings > Personal access tokens >
 > สั่งให้ workflow ทำงาน การ commit เป็นหน้าที่ของ `GITHUB_TOKEN` ของ
 > workflow เอง ซึ่งไม่มีใครเอาออกไปได้
 
-**2. ใส่ token ในไฟล์ Excel**
+**2. เอาโค้ดเข้า Excel**
 
-เปิด `CO Card.xlsm` > Alt+F11 > File > Import File >
-เลือก `tools/PublishShipSchedule.bas` แล้วแก้บรรทัดนี้:
+เปิด `CO Card.xlsm` > Alt+F11 > **Insert > Module** > วางเนื้อหาของ
+`tools/PublishShipSchedule.bas` ลงไป
 
-```vb
-Private Const GH_TOKEN   As String = ""      ' <- วาง token ตรงนี้
-```
+> **ห้ามใช้ File > Import File** โปรเจกต์ VBA ของไฟล์นี้ฝัง codepage 1252
+> มาแต่เกิด ไม่ว่าจะบันทึกไฟล์เป็น encoding ไหน Import ก็อ่านภาษาไทยเพี้ยน
+> และเคยทำ token เพี้ยนจนได้ 401 มาแล้ว การวางผ่าน clipboard ส่งเป็น
+> Unicode จึงรอด
 
-**3. ต่อเข้ากับ macro เดิม**
+**3. ตั้ง token**
+
+Alt+F8 > `SetToken` > วาง token > OK > **Ctrl+S เซฟไฟล์**
+
+token ถูกเก็บเป็น defined name ซ่อนในตัวไฟล์ ไม่ได้อยู่ในโค้ด ดังนั้น
+วางโค้ดทับกี่รอบก็ไม่หาย และเปลี่ยน token ทีหลังไม่ต้องแก้โค้ด
+
+**4. ทดสอบ**
+
+Alt+F8 > `TestPublishNow` จะเด้งกล่องบอกทีละชั้นว่าผ่านถึงไหน:
+เจอชีตมั้ย > เก็บได้กี่ลำ > JSON หน้าตายังไง > token ขึ้นต้นด้วยอะไร > HTTP เท่าไหร่
+
+> HTTP 204 แปลว่า GitHub **รับคำสั่งแล้ว** เท่านั้น ยังไม่ได้แปลว่าข้อมูลถูก
+> ถ้าข้อมูลผิดรูปแบบจะไปตายบน GitHub ซึ่ง Excel มองไม่เห็น ต้องไปดูที่
+> https://github.com/chytq/lmpt1-ship-schedule/actions
+
+**5. ต่อเข้ากับ macro เดิม**
 
 ใน `CreateUnloadingOperationsEmail` เติมบรรทัดนี้ก่อน `End Sub`:
 
