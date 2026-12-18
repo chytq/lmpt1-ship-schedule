@@ -117,7 +117,9 @@ def pick_landing(years):
     if excel is not None:
         for y in [y for y in sorted(years) if y >= now.year]:
             try:
-                vessels, _ = core.load_vessels(excel, _app.DEFAULT_SHEET, y, range(1, 13))
+                vessels, _ = core.load_vessels(
+                    excel, _app.DEFAULT_SHEET, y, range(1, 13),
+                    cocard_path=_app.cocard_source())
             except Exception:
                 break                      # อ่านไม่ได้ ใช้วิธีสำรองด้านล่าง
             for v in vessels:              # เรียงตาม (เดือน, วัน) มาแล้ว

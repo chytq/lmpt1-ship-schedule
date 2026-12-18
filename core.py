@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils import column_index_from_string
 from PIL import Image, ImageDraw, ImageFont
 
 IMG_DIR = Path(__file__).parent / "static" / "img"
@@ -175,9 +176,138 @@ def _open_book(excel_path):
     return wb
 
 
-def load_vessels(excel_path, sheet, year, months):
+# ─── CO CARD (ต้นทางจริงของตัวเลขขนถ่าย/เวลา) ────────────────────────────────
+# Work plan for LO.xlsm ดึงคอลัมน์ M, Q, R, Y, Z, AF-AJ มาจาก CO Card.xlsm ด้วย
+# สูตรลิงก์ข้ามไฟล์ ('[1]Raw data'!...) ซึ่งรีเฟรช "เฉพาะตอนเปิดด้วย Excel บน
+# เครื่องแล้วเซฟ" เท่านั้น openpyxl จึงอ่านได้แค่ค่าที่ค้างไว้ตอนเซฟครั้งสุดท้าย
+# เราเลยอ่านจาก CO Card ตรง ๆ แทน — สูตรในไฟล์นั้นอ้างเซลล์ในไฟล์ตัวเอง จึง
+# คำนวณใหม่ทุกครั้งที่เซฟ (รวมถึงเซฟผ่าน Excel Online) ทำให้ไม่ต้องพึ่งเครื่องใคร
+COCARD_SHEET = "Raw data"
+COCARD_DATA_START = 4          # แถว 1-3 เป็นหัวตาราง
+# คอลัมน์ใน sheet 'Raw data' — ตรวจกับไฟล์จริงแล้วว่าแต่ละหัวตารางตรงคอลัมน์เดียว
+COCARD_COLS = {
+    'no':  'G',   # No. — เลข cargo ของ terminal เช่น "995th" (กุญแจจับคู่)
+    'nm':  'H',   # Ship's Name — ไว้ตรวจว่าตรงกับ Work plan
+    'qty': 'AL',  # Unloading Quantity
+    'act': 'DY',  # Total Unloaded Quantity
+    'pob': 'AN',  # POB (Work plan เอาคอลัมน์นี้ไปแสดงเป็น ETA)
+    'pl':  'EP',  # Plan Laytime
+    'al':  'EQ',  # Actual Laytime
+    'tua': 'EU',  # TUA
+    'ru':  'EV',  # All Fast - Start Ramp Up
+    'rd':  'EW',  # Completed Ramp Down - Disconnect Arm
+    'sv':  'FS',  # Surveyor
+    'ag':  'FT',  # Agent
+}
+
+
+def _cargo_no(val):
+    """เลข cargo จาก '995th' / 995 / '995' — อ่านไม่ได้คืน None"""
+    if val is None:
+        return None
+    if isinstance(val, (int, float)):
+        return int(val)
+    m = re.match(r'\s*(\d+)', str(val))
+    return int(m.group(1)) if m else None
+
+
+def _num(val):
+    """ตัวเลขจาก cell — ว่าง / 0 / ข้อความอย่าง '#N/A' ถือว่าไม่มีข้อมูล
+
+    ปริมาณขนถ่ายในไฟล์ละเอียดถึงทศนิยม 3 ตำแหน่ง แต่ค่าที่เป็นผลของสูตรมักมี
+    เศษ floating point ต่อท้าย (26982.906000000017) จึงปัดให้เท่าต้นฉบับ
+    """
+    if val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return round(f, 3) or None
+
+
+_COCARD_CACHE: dict = {}
+
+
+def load_cocard_index(cocard_path, sheet=COCARD_SHEET):
+    """อ่าน CO Card คืน dict {เลข cargo: {ฟิลด์: ค่า}}
+
+    ชีต Raw data ใหญ่มาก (~16,000 แถว x 16,000 คอลัมน์) เปิดทั้งไฟล์ใช้เวลา ~6
+    วินาที จึงเปิดแบบ read_only แล้วดึงเฉพาะคอลัมน์ที่ใช้ (~5 วินาที) แล้วแคช
+    ผลลัพธ์ที่เป็น dict เล็ก ๆ ไว้ตาม (path, เวลาแก้ไข, ขนาดไฟล์)
+    """
+    p = Path(cocard_path)
+    st = p.stat()
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    hit = _COCARD_CACHE.get(key)
+    if hit is not None:
+        return hit
+    wb = load_workbook(p, data_only=True, read_only=True)
+    try:
+        if sheet not in wb.sheetnames:
+            raise ValueError(f"ไม่พบ sheet '{sheet}' ใน {p.name} — มี: {wb.sheetnames}")
+        ws = wb[sheet]
+        cols = {k: column_index_from_string(c) - 1 for k, c in COCARD_COLS.items()}
+        last = max(cols.values())
+        idx = {}
+        for row in ws.iter_rows(min_row=COCARD_DATA_START, values_only=True):
+            if len(row) <= last:
+                continue
+            n = _cargo_no(row[cols['no']])
+            if n is None:
+                continue
+            idx[n] = {k: row[i] for k, i in cols.items()}
+    finally:
+        wb.close()
+    _COCARD_CACHE.clear()          # เก็บแค่ไฟล์เวอร์ชันล่าสุดพอ
+    _COCARD_CACHE[key] = idx
+    return idx
+
+
+def _apply_cocard(vessels, idx):
+    """เติมตัวเลขขนถ่าย/เวลาจาก CO Card ทับค่าที่ Work plan ลิงก์มา
+
+    CO Card เป็นต้นทางจริงจึงให้ชนะเมื่อมีค่า ส่วนลำที่ยังไม่มีใน CO Card
+    (เรือตามแผนล่วงหน้า) จะคงค่าเดิมจาก Work plan ไว้
+    คืน (จำนวนลำที่จับคู่ได้, รายการชื่อเรือที่ไม่ตรงกัน)
+    """
+    hit, mismatch = 0, []
+    for v in vessels:
+        r = idx.get(_cargo_no(v.get('cargo_t1')))
+        if r is None:
+            continue
+        hit += 1
+        for field, src, conv in (
+            ('qty',        'qty', _num),
+            ('qty_actual', 'act', _num),
+            ('tua',        'tua', _hours),
+            ('plan_lay',   'pl',  _hours),
+            ('act_lay',    'al',  _hours),
+            ('t_rampup',   'ru',  _hours),
+            ('t_rampdn',   'rd',  _hours),
+        ):
+            val = conv(r[src])
+            if val is not None:
+                v[field] = val
+        for field, src in (('surveyor', 'sv'), ('agent', 'ag')):
+            val = _as_name(r[src])
+            if val:
+                v[field] = val
+        eta = parse_eta(r['pob'], v['day'], v['month'])
+        if eta:
+            v['eta'] = eta
+        co_nm = ' '.join(str(r['nm'] or '').split()).upper()
+        if co_nm and co_nm != v['vessel'].upper():
+            mismatch.append((v['cargo_t1'], v['vessel'], co_nm))
+    return hit, mismatch
+
+
+def load_vessels(excel_path, sheet, year, months, cocard_path=None):
     """อ่านเรือของปี `year` เฉพาะเดือนใน `months` (iterable ของเลขเดือน 1-12)
-    คืน (vessels, skipped) — แต่ละลำมี key 'month', skipped เป็น (month, ชื่อเรือ)"""
+    คืน (vessels, skipped) — แต่ละลำมี key 'month', skipped เป็น (month, ชื่อเรือ)
+
+    ถ้าส่ง `cocard_path` มาด้วย จะเอาตัวเลขขนถ่าย/เวลาจาก CO Card.xlsm มาทับ
+    ค่าที่ Work plan ลิงก์ข้ามไฟล์มา (ดูเหตุผลที่บล็อก CO CARD ข้างบน)"""
     months = set(months)
     wb = _open_book(excel_path)
     if sheet not in wb.sheetnames:
@@ -270,6 +400,12 @@ def load_vessels(excel_path, sheet, year, months):
             't_rampup':   _hours(_cell(row, ci_rampup)),
             't_rampdn':   _hours(_cell(row, ci_rampdn)),
         })
+    if cocard_path:
+        try:
+            _apply_cocard(vessels, load_cocard_index(cocard_path))
+        except (OSError, ValueError, KeyError) as e:
+            # อ่าน CO Card ไม่ได้ (ไฟล์ถูกล็อก / ยังไม่ sync) — ใช้ค่าจาก Work plan ต่อ
+            print(f"  เตือน: อ่าน CO Card ไม่ได้ ({e}) — ใช้ค่าเดิมจาก Work plan")
     return sorted(vessels, key=lambda v: (v['month'], v['day'])), skipped
 
 

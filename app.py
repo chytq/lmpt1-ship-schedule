@@ -94,6 +94,50 @@ SAMPLE_DIR = BASE_DIR / "sample"
 SAMPLE_EXCEL = SAMPLE_DIR / "sample_work_plan.xlsx"
 USE_SAMPLE = os.environ.get("USE_SAMPLE", "").strip().lower() in ("1", "true", "yes", "on")
 
+# ─── CO Card.xlsm — ต้นทางจริงของตัวเลขขนถ่าย/เวลา ──────────────────────────
+# Work plan ดึงคอลัมน์ M, Q, R, Y, Z, AF-AJ มาด้วยสูตรลิงก์ข้ามไฟล์ ซึ่งรีเฟรช
+# เฉพาะตอนเปิดด้วย Excel บนเครื่องแล้วเซฟ เราจึงอ่านจาก CO Card ตรง ๆ แทน
+# (รายละเอียดคอลัมน์อยู่ที่ core.COCARD_COLS)
+COCARD_FILENAME = "CO Card.xlsm"
+
+_cocard_cache: dict = {}
+
+
+def find_cocard():
+    """หา CO Card.xlsm ที่ OneDrive sync ลงเครื่อง (None ถ้ายังไม่เจอ)"""
+    hit = _cocard_cache.get("path")
+    if hit is not None and Path(hit).exists():
+        return Path(hit)
+    for root in SYNC_ROOTS:
+        if not root.is_dir():
+            continue
+        for pattern in (COCARD_FILENAME,
+                        f"*/{COCARD_FILENAME}",
+                        f"*/*/{COCARD_FILENAME}"):
+            try:
+                for q in root.glob(pattern):
+                    if q.is_file():
+                        _cocard_cache["path"] = str(q)
+                        return q
+            except OSError:
+                continue
+    _cocard_cache.pop("path", None)
+    return None
+
+
+def cocard_source():
+    """path ของ CO Card ที่จะเอามาทับ — None แปลว่าไม่ต้องทับ
+
+    โหมดข้อมูลตัวอย่างไม่ใช้ CO Card เพราะเลข cargo คนละชุดกัน
+    """
+    if USE_SAMPLE:
+        return None
+    env = os.environ.get("DEFAULT_COCARD")
+    if env:
+        q = Path(env)
+        return q if q.exists() else None
+    return find_cocard()
+
 # รหัสผ่านหน้า admin (สำหรับอัปโหลด Excel)
 # ลำดับ: env var ADMIN_PASSWORD -> ไฟล์ .admin_password -> สุ่มใหม่แล้วเก็บไว้
 # ไฟล์ .admin_password อยู่ใน .gitignore จึงไม่หลุดขึ้น GitHub
@@ -222,7 +266,8 @@ def next_vessel_period():
         return None
     for y in [y for y in year_choices(excel, DEFAULT_SHEET) if y >= now.year]:
         try:
-            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13))
+            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13),
+                                           cocard_path=cocard_source())
         except Exception:
             return None
         for v in vessels:                      # เรียงตาม (เดือน, วัน) มาแล้ว
@@ -272,7 +317,9 @@ def _calendar_page(pub):
     else:
         try:
             # อ่านรอบเดียวตั้งแต่ Jan ถึงเดือนที่เลือก แล้วแยกใช้ทั้งรายเดือนและสะสม
-            ytd_vessels, skipped_all = core.load_vessels(excel, sheet, year, range(1, month + 1))
+            ytd_vessels, skipped_all = core.load_vessels(
+                excel, sheet, year, range(1, month + 1),
+                cocard_path=cocard_source())
         except Exception as e:
             error = str(e)
 
@@ -348,7 +395,8 @@ def vessels_payload(years, public=False):
     out = []
     for y in sorted(years):
         try:
-            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13))
+            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13),
+                                           cocard_path=cocard_source())
         except Exception:
             continue
         for v in vessels:
@@ -476,7 +524,8 @@ def download_png():
     excel = find_excel()
     if excel is None:
         return "ยังไม่มีไฟล์ Excel", 404
-    vessels, _ = core.load_vessels(excel, sheet, year, [month])
+    vessels, _ = core.load_vessels(excel, sheet, year, [month],
+                                   cocard_path=cocard_source())
     upd = datetime.now().strftime("%d/%m/%y")
     img = core.build_calendar(vessels, month, year, upd)
     buf = io.BytesIO()
