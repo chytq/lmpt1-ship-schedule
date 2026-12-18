@@ -3,7 +3,7 @@
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $bas = Join-Path $PSScriptRoot "PublishShipSchedule.local.bas"
-$enc = [System.Text.Encoding]::GetEncoding(874)
+$enc = New-Object System.Text.UTF8Encoding($true)   # UTF-8 + BOM
 
 Write-Host ""
 Write-Host "=== ตั้งค่า token ของเว็บตารางเรือ ===" -ForegroundColor Cyan

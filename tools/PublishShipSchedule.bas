@@ -1,48 +1,47 @@
-Attribute VB_Name = "PublishShipSchedule"
-'=========================================================================
-' �觵���Ţ����������ش�����纵��ҧ���� (GitHub Pages)
+﻿'=========================================================================
+' ส่งตัวเลขขนถ่ายล่าสุดขึ้นเว็บตารางเรือ (GitHub Pages)
 '
-' �Ը���: ���¡ PublishActualVolume �ҡ���� CreateUnloadingOperationsEmail
+' วิธีใช้: เรียก PublishActualVolume จากท้าย CreateUnloadingOperationsEmail
 '   Call PublishActualVolume
 '
-' ��ǹ�� "���" ����� Excel ���� �������Ţ�ͧ���������������ش
-' (�Ţ cargo, ����ҳ, ����, surveyor, agent) ����繢����ŷ���������������
+' ตัวนี้ "ไม่" ส่งไฟล์ Excel ขึ้นไป ส่งแค่ตัวเลขของเรือไม่กี่ลำล่าสุด
+' (เลข cargo, ปริมาณ, เวลา, surveyor, agent) ซึ่งเป็นข้อมูลที่ขึ้นเว็บอยู่แล้ว
 '
-' TOKEN ��������Է��� "Actions: read and write" ���ҧ����
-' ��¹���� repo ����������������� ������ͻ token �͡价�����
-' ��������� build ������������Ţ��������ͧ �������� CO Card
-' ���������� ��н�� GitHub �ѧ��Ǩ��ͺ��ҷء��ǡ�͹������ա���
+' TOKEN ที่ใช้มีสิทธิ์ "Actions: read and write" อย่างเดียว
+' เขียนไฟล์ใน repo ไม่ได้แม้แต่ไฟล์เดียว คนที่ก๊อป token ออกไปทำได้แค่
+' สั่งให้เว็บ build ใหม่พร้อมตัวเลขที่เขาแต่งเอง ซึ่งเขาแก้ใน CO Card
+' ได้อยู่แล้ว และฝั่ง GitHub ยังตรวจกรอบค่าทุกตัวก่อนเผยแพร่อีกชั้น
 '=========================================================================
 Option Explicit
 
-' --- ��駤�� ------------------------------------------------------------
+' --- ตั้งค่า ------------------------------------------------------------
 Private Const GH_OWNER   As String = "chytq"
 Private Const GH_REPO    As String = "lmpt1-ship-schedule"
 Private Const GH_FLOW    As String = "update-site.yml"
 Private Const GH_BRANCH  As String = "main"
 
-' �ҧ fine-grained PAT �ç��� (��鹵鹴��� github_pat_...)
-' ��ҧ��� = �Դ����� (macro �зӧҹ��͵������ ��������þѧ)
+' วาง fine-grained PAT ตรงนี้ (ขึ้นต้นด้วย github_pat_...)
+' ว่างไว้ = ปิดการส่ง (macro จะทำงานต่อตามปกติ ไม่มีอะไรพัง)
 Private Const GH_TOKEN   As String = ""
 
 Private Const SHEET_RAW  As String = "Raw data"
-Private Const FIRST_ROW  As Long = 4       ' �� 1-3 ����ǵ��ҧ
-Private Const SEND_LAST  As Long = 25      ' �����͡��������ش
+Private Const FIRST_ROW  As Long = 4       ' แถว 1-3 เป็นหัวตาราง
+Private Const SEND_LAST  As Long = 25      ' ส่งเรือกี่ลำล่าสุด
 ' -------------------------------------------------------------------------
 
 
 Public Sub PublishActualVolume()
-    On Error GoTo Fail                     ' ����������鹵͹���ҧ����žѧ
+    On Error GoTo Fail                     ' ห้ามทำให้ขั้นตอนสร้างอีเมลพัง
 
     If Len(GH_TOKEN) = 0 Then
-        Application.StatusBar = "�ѧ������� token - ������觢�����"
+        Application.StatusBar = "ยังไม่ได้ตั้ง token - ไม่ได้ส่งขึ้นเว็บ"
         Exit Sub
     End If
 
     Dim payload As String
     payload = BuildFigures()
     If Len(payload) = 0 Then
-        Application.StatusBar = "��辺���������ͷ����觢�����"
+        Application.StatusBar = "ไม่พบข้อมูลเรือที่จะส่งขึ้นเว็บ"
         Exit Sub
     End If
 
@@ -66,23 +65,23 @@ Public Sub PublishActualVolume()
     http.send body
 
     If http.Status = 204 Then
-        Application.StatusBar = "�觵���Ţ���������� - ��纨��ѻവ� 1-2 �ҷ�"
+        Application.StatusBar = "ส่งตัวเลขขึ้นเว็บแล้ว - เว็บจะอัปเดตใน 1-2 นาที"
     Else
-        MsgBox "���ҧ��������º��������" & vbCrLf & vbCrLf & _
-               "���觵���Ţ�������������� (HTTP " & http.Status & ")" & vbCrLf & _
+        MsgBox "สร้างอีเมลเรียบร้อยแล้ว" & vbCrLf & vbCrLf & _
+               "แต่ส่งตัวเลขขึ้นเว็บไม่สำเร็จ (HTTP " & http.Status & ")" & vbCrLf & _
                Left$(http.responseText, 300) & vbCrLf & vbCrLf & _
-               "��纨��ѻവ�ͧ�ͺ˹�� ����ͧ����������", _
-               vbExclamation, "��纵��ҧ����"
+               "เว็บจะอัปเดตเองรอบหน้า ไม่ต้องทำอะไรเพิ่ม", _
+               vbExclamation, "เว็บตารางเรือ"
     End If
     Exit Sub
 
 Fail:
-    ' ����� / proxy ���͡ / ���á��� - �����ǻ���¼�ҹ
-    Application.StatusBar = "�觢�������������: " & Err.Description
+    ' เน็ตล่ม / proxy บล็อก / อะไรก็ตาม - แจ้งแล้วปล่อยผ่าน
+    Application.StatusBar = "ส่งขึ้นเว็บไม่สำเร็จ: " & Err.Description
 End Sub
 
 
-'--- �Ǻ����Ţ�ͧ���������������ش�ҡ�յ Raw data �� JSON -------------
+'--- รวบตัวเลขของเรือไม่กี่ลำล่าสุดจากชีต Raw data เป็น JSON -------------
 Private Function BuildFigures() As String
     Dim ws As Worksheet
     On Error Resume Next
@@ -101,7 +100,7 @@ Private Function BuildFigures() As String
 
     For r = firstWanted To lastRow
         Dim no As Long
-        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. �� "995th"
+        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. เช่น "995th"
         If no > 0 Then
             Dim s As String
             s = "{""no"":" & no
@@ -126,7 +125,7 @@ Private Function BuildFigures() As String
 End Function
 
 
-'--- ��Ǫ��� ------------------------------------------------------------
+'--- ตัวช่วย ------------------------------------------------------------
 Private Function CargoNo(ByVal s As String) As Long
     Dim i As Long, d As String
     For i = 1 To Len(s)
@@ -140,13 +139,13 @@ Private Function CargoNo(ByVal s As String) As Long
 End Function
 
 Private Function NumField(ByVal key As String, ByVal v As Variant) As String
-    If Not IsNumeric(v) Then Exit Function          ' ��ҧ / #N/A -> ����觿�Ŵ���
+    If Not IsNumeric(v) Then Exit Function          ' ว่าง / #N/A -> ไม่ส่งฟิลด์นี้
     Dim d As Double
     d = CDbl(v)
     If d <= 0 Then Exit Function
     Dim t As String
     t = Format$(Round(d, 3), "0.###")
-    t = Replace(t, ",", ".")                        ' �ѹ����ͧ����� , �繨ش�ȹ���
+    t = Replace(t, ",", ".")                        ' กันเครื่องที่ใช้ , เป็นจุดทศนิยม
     NumField = ",""" & key & """:" & t
 End Function
 
@@ -162,7 +161,7 @@ End Function
 Private Function IsoStr(ByVal v As Variant) As String
     If IsError(v) Then Exit Function
     If Not IsDate(v) Then Exit Function
-    If CDbl(CDate(v)) <= 1 Then Exit Function       ' ���� 00:00 ��� � = �ѧ����բ�����
+    If CDbl(CDate(v)) <= 1 Then Exit Function       ' เวลา 00:00 ลอย ๆ = ยังไม่มีข้อมูล
     IsoStr = Format$(v, "yyyy-mm-dd") & "T" & Format$(v, "hh:nn:ss")
 End Function
 
@@ -186,3 +185,69 @@ Private Function JsonEsc(ByVal s As String) As String
     Next i
     JsonEsc = sb
 End Function
+
+
+'=========================================================================
+' ตัวทดสอบ - รายงานเป็นกล่องข้อความ ไม่ใช่แถบสถานะ
+' กด Alt+F8 ใน Excel แล้วเลือก TestPublishNow
+'=========================================================================
+Public Sub TestPublishNow()
+    Dim msg As String, ws As Worksheet, lastRow As Long, payload As String
+
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(SHEET_RAW)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        MsgBox "ไม่พบชีตชื่อ '" & SHEET_RAW & "' ในไฟล์นี้" & vbCrLf & vbCrLf & _
+               "ไฟล์ที่เปิดอยู่: " & ThisWorkbook.Name, vbCritical, "ทดสอบ"
+        Exit Sub
+    End If
+
+    lastRow = ws.Cells(ws.Rows.Count, "H").End(xlUp).Row
+    msg = "ไฟล์: " & ThisWorkbook.Name & vbCrLf & _
+          "ชีต: " & ws.Name & "   แถวสุดท้ายที่มีชื่อเรือ: " & lastRow & vbCrLf & vbCrLf
+
+    payload = BuildFigures()
+    If Len(payload) = 0 Then
+        MsgBox msg & "สร้างข้อมูลไม่ได้เลย - ไปดูคอลัมน์ G (เลข cargo) กับ H (ชื่อเรือ)", _
+               vbExclamation, "ทดสอบ - ไม่ผ่าน"
+        Exit Sub
+    End If
+    msg = msg & "ข้อมูลที่จะส่ง: " & Len(payload) & " ตัวอักษร" & vbCrLf & _
+          Left$(payload, 260) & "..." & vbCrLf & vbCrLf
+
+    If Len(GH_TOKEN) = 0 Then
+        MsgBox msg & "ยังไม่มี token ในโมดูลนี้" & vbCrLf & vbCrLf & _
+               "แปลว่า import ไฟล์ผิดตัว ต้องเป็น" & vbCrLf & _
+               "PublishShipSchedule.local.bas", vbExclamation, "ทดสอบ - ไม่ผ่าน"
+        Exit Sub
+    End If
+    msg = msg & "token: มีแล้ว (" & Len(GH_TOKEN) & " ตัวอักษร)" & vbCrLf & vbCrLf
+
+    Dim http As Object, body As String
+    body = "{""ref"":""" & GH_BRANCH & """,""inputs"":{""cocard"":""" & JsonEsc(payload) & """}}"
+
+    On Error GoTo Oops
+    Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+    http.setTimeouts 5000, 5000, 15000, 30000
+    http.Open "POST", "https://api.github.com/repos/" & GH_OWNER & "/" & GH_REPO & _
+              "/actions/workflows/" & GH_FLOW & "/dispatches", False
+    http.setRequestHeader "Authorization", "Bearer " & GH_TOKEN
+    http.setRequestHeader "Accept", "application/vnd.github+json"
+    http.setRequestHeader "X-GitHub-Api-Version", "2022-11-28"
+    http.setRequestHeader "Content-Type", "application/json"
+    http.setRequestHeader "User-Agent", "LMPT1-ShipSchedule"
+    http.send body
+
+    If http.Status = 204 Then
+        MsgBox msg & "ส่งสำเร็จ (HTTP 204)", vbInformation, "ทดสอบ - ผ่าน"
+    Else
+        MsgBox msg & "ส่งไม่สำเร็จ HTTP " & http.Status & vbCrLf & _
+               Left$(http.responseText, 260), vbCritical, "ทดสอบ - ไม่ผ่าน"
+    End If
+    Exit Sub
+
+Oops:
+    MsgBox msg & "เกิดข้อผิดพลาดตอนส่ง:" & vbCrLf & _
+           Err.Number & " - " & Err.Description, vbCritical, "ทดสอบ - ไม่ผ่าน"
+End Sub
