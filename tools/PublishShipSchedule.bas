@@ -56,7 +56,7 @@ Public Sub PublishActualVolume()
 
     Dim http As Object
     Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
-    http.setTimeouts 5000, 5000, 15000, 30000
+    http.setTimeouts 5000, 5000, 10000, 15000   ' อย่าให้ค้างนานถ้า proxy บล็อก
     http.Open "POST", url, False
     http.setRequestHeader "Authorization", "Bearer " & GetToken()
     http.setRequestHeader "Accept", "application/vnd.github+json"
