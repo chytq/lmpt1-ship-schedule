@@ -29,6 +29,8 @@ Private Const FIRST_ROW  As Long = 4       ' แถว 1-3 เป็นหัว
 Private Const SEND_LAST  As Long = 25      ' ส่งเรือกี่ลำล่าสุด
 ' -------------------------------------------------------------------------
 
+Private m_diag As String      ' ข้อความวินิจฉัยสำหรับ TestPublishNow
+
 
 Public Sub PublishActualVolume()
     On Error GoTo Fail                     ' ห้ามทำให้ขั้นตอนสร้างอีเมลพัง
@@ -82,6 +84,8 @@ End Sub
 
 
 '--- รวบตัวเลขของเรือไม่กี่ลำล่าสุดจากชีต Raw data เป็น JSON -------------
+' ระวัง: คอลัมน์มีสูตรลากยาวลงไปเป็นหมื่นแถวที่คืนค่าว่าง End(xlUp) จึงใช้
+' ชี้แถวสุดท้ายไม่ได้ ต้องไล่หาแถวที่มีเลข cargo จริงเอง
 Private Function BuildFigures() As String
     Dim ws As Worksheet
     On Error Resume Next
@@ -89,39 +93,65 @@ Private Function BuildFigures() As String
     On Error GoTo 0
     If ws Is Nothing Then Exit Function
 
-    Dim lastRow As Long, firstWanted As Long, r As Long, n As Long
-    lastRow = ws.Cells(ws.Rows.Count, "H").End(xlUp).Row    ' H = Ship's Name
-    If lastRow < FIRST_ROW Then Exit Function
-    firstWanted = lastRow - SEND_LAST + 1
-    If firstWanted < FIRST_ROW Then firstWanted = FIRST_ROW
+    Dim lastG As Long, lastH As Long, scanTo As Long
+    lastG = ws.Cells(ws.Rows.Count, "G").End(xlUp).Row
+    lastH = ws.Cells(ws.Rows.Count, "H").End(xlUp).Row
+    scanTo = lastG
+    If lastH > scanTo Then scanTo = lastH
+    If scanTo > ws.Rows.Count Then scanTo = ws.Rows.Count
+    If scanTo < FIRST_ROW Then Exit Function
 
-    Dim parts() As String
-    ReDim parts(0 To lastRow - firstWanted)
+    ' อ่าน G กับ H ทีเดียวทั้งก้อน เร็วกว่าไล่ทีละเซลล์เป็นหมื่นรอบ
+    Dim gh As Variant
+    gh = ws.Range(ws.Cells(FIRST_ROW, "G"), ws.Cells(scanTo, "H")).Value
 
-    For r = firstWanted To lastRow
-        Dim no As Long
-        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. เช่น "995th"
-        If no > 0 Then
-            Dim s As String
-            s = "{""no"":" & no
-            s = s & NumField("qty", ws.Cells(r, "AL").Value)   ' Unloading Quantity
-            s = s & NumField("act", ws.Cells(r, "DY").Value)   ' Total Unloaded Quantity
-            s = s & NumField("tua", ws.Cells(r, "EU").Value)   ' TUA
-            s = s & NumField("pl", ws.Cells(r, "EP").Value)    ' Plan Laytime
-            s = s & NumField("al", ws.Cells(r, "EQ").Value)    ' Actual Laytime
-            s = s & NumField("ru", ws.Cells(r, "EV").Value)    ' All Fast - Start Ramp Up
-            s = s & NumField("rd", ws.Cells(r, "EW").Value)    ' Ramp Down - Disconnect
-            s = s & TxtField("sv", ws.Cells(r, "FS").Value)    ' Surveyor
-            s = s & TxtField("ag", ws.Cells(r, "FT").Value)    ' Agent
-            s = s & TxtField("pob", IsoStr(ws.Cells(r, "AN").Value))   ' POB
-            parts(n) = s & "}"
-            n = n + 1
+    ' ไล่จากล่างขึ้นบน เก็บแถวที่มีทั้งเลข cargo และชื่อเรือ
+    Dim rows_() As Long, cnt As Long, i As Long
+    ReDim rows_(0 To SEND_LAST - 1)
+    For i = UBound(gh, 1) To 1 Step -1
+        If CargoNo(SafeStr(gh(i, 1))) > 0 Then
+            If Len(Trim$(SafeStr(gh(i, 2)))) > 0 Then
+                rows_(cnt) = i + FIRST_ROW - 1
+                cnt = cnt + 1
+                If cnt >= SEND_LAST Then Exit For
+            End If
         End If
-    Next r
+    Next i
 
-    If n = 0 Then Exit Function
-    ReDim Preserve parts(0 To n - 1)
+    m_diag = "G สุดท้าย=" & lastG & "  H สุดท้าย=" & lastH & _
+             "  แถวข้อมูลสุดท้าย=" & IIf(cnt > 0, rows_(0), 0) & _
+             "  เก็บได้=" & cnt & " ลำ"
+    If cnt = 0 Then Exit Function
+
+    Dim parts() As String, r As Long, k As Long
+    ReDim parts(0 To cnt - 1)
+    For k = 0 To cnt - 1
+        r = rows_(cnt - 1 - k)                 ' เรียงจากเก่าไปใหม่
+        Dim s As String
+        s = "{""no"":" & CargoNo(SafeStr(ws.Cells(r, "G").Value))
+        s = s & NumField("qty", ws.Cells(r, "AL").Value)   ' Unloading Quantity
+        s = s & NumField("act", ws.Cells(r, "DY").Value)   ' Total Unloaded Quantity
+        s = s & NumField("tua", ws.Cells(r, "EU").Value)   ' TUA
+        s = s & NumField("pl", ws.Cells(r, "EP").Value)    ' Plan Laytime
+        s = s & NumField("al", ws.Cells(r, "EQ").Value)    ' Actual Laytime
+        s = s & NumField("ru", ws.Cells(r, "EV").Value)    ' All Fast - Start Ramp Up
+        s = s & NumField("rd", ws.Cells(r, "EW").Value)    ' Ramp Down - Disconnect
+        s = s & TxtField("sv", ws.Cells(r, "FS").Value)    ' Surveyor
+        s = s & TxtField("ag", ws.Cells(r, "FT").Value)    ' Agent
+        s = s & TxtField("pob", IsoStr(ws.Cells(r, "AN").Value))   ' POB
+        parts(k) = s & "}"
+    Next k
+
     BuildFigures = "[" & Join(parts, ",") & "]"
+End Function
+
+
+' แปลงเป็นข้อความแบบไม่พังถ้าเซลล์เป็น #N/A หรือค่าผิดพลาดอื่น
+Private Function SafeStr(ByVal v As Variant) As String
+    If IsError(v) Then Exit Function
+    If IsNull(v) Then Exit Function
+    If IsEmpty(v) Then Exit Function
+    SafeStr = CStr(v)
 End Function
 
 
@@ -203,11 +233,10 @@ Public Sub TestPublishNow()
         Exit Sub
     End If
 
-    lastRow = ws.Cells(ws.Rows.Count, "H").End(xlUp).Row
-    msg = "ไฟล์: " & ThisWorkbook.Name & vbCrLf & _
-          "ชีต: " & ws.Name & "   แถวสุดท้ายที่มีชื่อเรือ: " & lastRow & vbCrLf & vbCrLf
+    msg = "ไฟล์: " & ThisWorkbook.Name & "   ชีต: " & ws.Name & vbCrLf & vbCrLf
 
     payload = BuildFigures()
+    msg = msg & m_diag & vbCrLf & vbCrLf
     If Len(payload) = 0 Then
         MsgBox msg & "สร้างข้อมูลไม่ได้เลย - ไปดูคอลัมน์ G (เลข cargo) กับ H (ชื่อเรือ)", _
                vbExclamation, "ทดสอบ - ไม่ผ่าน"
