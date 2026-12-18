@@ -1,48 +1,48 @@
 Attribute VB_Name = "PublishShipSchedule"
 '=========================================================================
-' ‡∏™‡πà‡∏á‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏Ç‡∏ô‡∏ñ‡πà‡∏≤‡∏¢‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡∏ï‡∏≤‡∏£‡∏≤‡∏á‡πÄ‡∏£‡∏∑‡∏≠ (GitHub Pages)
+'  Ëßµ—«‡≈¢¢π∂Ë“¬≈Ë“ ÿ¥¢÷Èπ‡«Á∫µ“√“ß‡√◊Õ (GitHub Pages)
 '
-' ‡∏ß‡∏¥‡∏ò‡∏µ‡πÉ‡∏ä‡πâ: ‡πÄ‡∏£‡∏µ‡∏¢‡∏Å PublishActualVolume ‡∏à‡∏≤‡∏Å‡∏ó‡πâ‡∏≤‡∏¢ CreateUnloadingOperationsEmail
+' «‘∏’„™È: ‡√’¬° PublishActualVolume ®“°∑È“¬ CreateUnloadingOperationsEmail
 '   Call PublishActualVolume
 '
-' ‡∏ï‡∏±‡∏ß‡∏ô‡∏µ‡πâ "‡πÑ‡∏°‡πà" ‡∏™‡πà‡∏á‡πÑ‡∏ü‡∏•‡πå Excel ‡∏Ç‡∏∂‡πâ‡∏ô‡πÑ‡∏õ ‡∏™‡πà‡∏á‡πÅ‡∏Ñ‡πà‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏Ç‡∏≠‡∏á‡πÄ‡∏£‡∏∑‡∏≠‡πÑ‡∏°‡πà‡∏Å‡∏µ‡πà‡∏•‡∏≥‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î
-' (‡πÄ‡∏•‡∏Ç cargo, ‡∏õ‡∏£‡∏¥‡∏°‡∏≤‡∏ì, ‡πÄ‡∏ß‡∏•‡∏≤, surveyor, agent) ‡∏ã‡∏∂‡πà‡∏á‡πÄ‡∏õ‡πá‡∏ô‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡∏ó‡∏µ‡πà‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡∏≠‡∏¢‡∏π‡πà‡πÅ‡∏•‡πâ‡∏ß
+' µ—«π’È "‰¡Ë"  Ëß‰ø≈Ï Excel ¢÷Èπ‰ª  Ëß·§Ëµ—«‡≈¢¢Õß‡√◊Õ‰¡Ë°’Ë≈”≈Ë“ ÿ¥
+' (‡≈¢ cargo, ª√‘¡“≥, ‡«≈“, surveyor, agent) ´÷Ëß‡ªÁπ¢ÈÕ¡Ÿ≈∑’Ë¢÷Èπ‡«Á∫Õ¬ŸË·≈È«
 '
-' TOKEN ‡∏ó‡∏µ‡πà‡πÉ‡∏ä‡πâ‡∏°‡∏µ‡∏™‡∏¥‡∏ó‡∏ò‡∏¥‡πå "Actions: read and write" ‡∏≠‡∏¢‡πà‡∏≤‡∏á‡πÄ‡∏î‡∏µ‡∏¢‡∏ß
-' ‡πÄ‡∏Ç‡∏µ‡∏¢‡∏ô‡πÑ‡∏ü‡∏•‡πå‡πÉ‡∏ô repo ‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ‡πÅ‡∏°‡πâ‡πÅ‡∏ï‡πà‡πÑ‡∏ü‡∏•‡πå‡πÄ‡∏î‡∏µ‡∏¢‡∏ß ‡∏Ñ‡∏ô‡∏ó‡∏µ‡πà‡∏Å‡πä‡∏≠‡∏õ token ‡∏≠‡∏≠‡∏Å‡πÑ‡∏õ‡∏ó‡∏≥‡πÑ‡∏î‡πâ‡πÅ‡∏Ñ‡πà
-' ‡∏™‡∏±‡πà‡∏á‡πÉ‡∏´‡πâ‡πÄ‡∏ß‡πá‡∏ö build ‡πÉ‡∏´‡∏°‡πà‡∏û‡∏£‡πâ‡∏≠‡∏°‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏ó‡∏µ‡πà‡πÄ‡∏Ç‡∏≤‡πÅ‡∏ï‡πà‡∏á‡πÄ‡∏≠‡∏á ‡∏ã‡∏∂‡πà‡∏á‡πÄ‡∏Ç‡∏≤‡πÅ‡∏Å‡πâ‡πÉ‡∏ô CO Card
-' ‡πÑ‡∏î‡πâ‡∏≠‡∏¢‡∏π‡πà‡πÅ‡∏•‡πâ‡∏ß ‡πÅ‡∏•‡∏∞‡∏ù‡∏±‡πà‡∏á GitHub ‡∏¢‡∏±‡∏á‡∏ï‡∏£‡∏ß‡∏à‡∏Å‡∏£‡∏≠‡∏ö‡∏Ñ‡πà‡∏≤‡∏ó‡∏∏‡∏Å‡∏ï‡∏±‡∏ß‡∏Å‡πà‡∏≠‡∏ô‡πÄ‡∏ú‡∏¢‡πÅ‡∏û‡∏£‡πà‡∏≠‡∏µ‡∏Å‡∏ä‡∏±‡πâ‡∏ô
+' TOKEN ∑’Ë„™È¡’ ‘∑∏‘Ï "Actions: read and write" Õ¬Ë“ß‡¥’¬«
+' ‡¢’¬π‰ø≈Ï„π repo ‰¡Ë‰¥È·¡È·µË‰ø≈Ï‡¥’¬« §π∑’Ë°ÍÕª token ÕÕ°‰ª∑”‰¥È·§Ë
+'  —Ëß„ÀÈ‡«Á∫ build „À¡Ëæ√ÈÕ¡µ—«‡≈¢∑’Ë‡¢“·µËß‡Õß ´÷Ëß‡¢“·°È„π CO Card
+' ‰¥ÈÕ¬ŸË·≈È« ·≈–Ω—Ëß GitHub ¬—ßµ√«®°√Õ∫§Ë“∑ÿ°µ—«°ËÕπ‡º¬·æ√ËÕ’°™—Èπ
 '=========================================================================
 Option Explicit
 
-' ‚îÄ‚îÄ‚îÄ ‡∏ï‡∏±‡πâ‡∏á‡∏Ñ‡πà‡∏≤ ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ
+' --- µ—Èß§Ë“ ------------------------------------------------------------
 Private Const GH_OWNER   As String = "chytq"
 Private Const GH_REPO    As String = "lmpt1-ship-schedule"
 Private Const GH_FLOW    As String = "update-site.yml"
 Private Const GH_BRANCH  As String = "main"
 
-' ‡∏ß‡∏≤‡∏á fine-grained PAT ‡∏ï‡∏£‡∏á‡∏ô‡∏µ‡πâ (‡∏Ç‡∏∂‡πâ‡∏ô‡∏ï‡πâ‡∏ô‡∏î‡πâ‡∏ß‡∏¢ github_pat_...)
-' ‡∏ß‡πà‡∏≤‡∏á‡πÑ‡∏ß‡πâ = ‡∏õ‡∏¥‡∏î‡∏Å‡∏≤‡∏£‡∏™‡πà‡∏á (macro ‡∏à‡∏∞‡∏ó‡∏≥‡∏á‡∏≤‡∏ô‡∏ï‡πà‡∏≠‡∏ï‡∏≤‡∏°‡∏õ‡∏Å‡∏ï‡∏¥ ‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏≠‡∏∞‡πÑ‡∏£‡∏û‡∏±‡∏á)
+' «“ß fine-grained PAT µ√ßπ’È (¢÷ÈπµÈπ¥È«¬ github_pat_...)
+' «Ë“ß‰«È = ª‘¥°“√ Ëß (macro ®–∑”ß“πµËÕµ“¡ª°µ‘ ‰¡Ë¡’Õ–‰√æ—ß)
 Private Const GH_TOKEN   As String = ""
 
 Private Const SHEET_RAW  As String = "Raw data"
-Private Const FIRST_ROW  As Long = 4       ' ‡πÅ‡∏ñ‡∏ß 1-3 ‡πÄ‡∏õ‡πá‡∏ô‡∏´‡∏±‡∏ß‡∏ï‡∏≤‡∏£‡∏≤‡∏á
-Private Const SEND_LAST  As Long = 25      ' ‡∏™‡πà‡∏á‡πÄ‡∏£‡∏∑‡∏≠‡∏Å‡∏µ‡πà‡∏•‡∏≥‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î
-' ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ‚îÄ
+Private Const FIRST_ROW  As Long = 4       ' ·∂« 1-3 ‡ªÁπÀ—«µ“√“ß
+Private Const SEND_LAST  As Long = 25      '  Ëß‡√◊Õ°’Ë≈”≈Ë“ ÿ¥
+' -------------------------------------------------------------------------
 
 
 Public Sub PublishActualVolume()
-    On Error GoTo Fail                     ' ‡∏´‡πâ‡∏≤‡∏°‡∏ó‡∏≥‡πÉ‡∏´‡πâ‡∏Ç‡∏±‡πâ‡∏ô‡∏ï‡∏≠‡∏ô‡∏™‡∏£‡πâ‡∏≤‡∏á‡∏≠‡∏µ‡πÄ‡∏°‡∏•‡∏û‡∏±‡∏á
+    On Error GoTo Fail                     ' ÀÈ“¡∑”„ÀÈ¢—ÈπµÕπ √È“ßÕ’‡¡≈æ—ß
 
     If Len(GH_TOKEN) = 0 Then
-        Application.StatusBar = "‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ‡∏ï‡∏±‡πâ‡∏á token - ‡πÑ‡∏°‡πà‡πÑ‡∏î‡πâ‡∏™‡πà‡∏á‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö"
+        Application.StatusBar = "¬—ß‰¡Ë‰¥Èµ—Èß token - ‰¡Ë‰¥È Ëß¢÷Èπ‡«Á∫"
         Exit Sub
     End If
 
     Dim payload As String
     payload = BuildFigures()
     If Len(payload) = 0 Then
-        Application.StatusBar = "‡πÑ‡∏°‡πà‡∏û‡∏ö‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•‡πÄ‡∏£‡∏∑‡∏≠‡∏ó‡∏µ‡πà‡∏à‡∏∞‡∏™‡πà‡∏á‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö"
+        Application.StatusBar = "‰¡Ëæ∫¢ÈÕ¡Ÿ≈‡√◊Õ∑’Ë®– Ëß¢÷Èπ‡«Á∫"
         Exit Sub
     End If
 
@@ -66,23 +66,23 @@ Public Sub PublishActualVolume()
     http.send body
 
     If http.Status = 204 Then
-        Application.StatusBar = "‡∏™‡πà‡∏á‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡πÅ‡∏•‡πâ‡∏ß - ‡πÄ‡∏ß‡πá‡∏ö‡∏à‡∏∞‡∏≠‡∏±‡∏õ‡πÄ‡∏î‡∏ï‡πÉ‡∏ô 1-2 ‡∏ô‡∏≤‡∏ó‡∏µ"
+        Application.StatusBar = " Ëßµ—«‡≈¢¢÷Èπ‡«Á∫·≈È« - ‡«Á∫®–Õ—ª‡¥µ„π 1-2 π“∑’"
     Else
-        MsgBox "‡∏™‡∏£‡πâ‡∏≤‡∏á‡∏≠‡∏µ‡πÄ‡∏°‡∏•‡πÄ‡∏£‡∏µ‡∏¢‡∏ö‡∏£‡πâ‡∏≠‡∏¢‡πÅ‡∏•‡πâ‡∏ß" & vbCrLf & vbCrLf & _
-               "‡πÅ‡∏ï‡πà‡∏™‡πà‡∏á‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à (HTTP " & http.Status & ")" & vbCrLf & _
+        MsgBox " √È“ßÕ’‡¡≈‡√’¬∫√ÈÕ¬·≈È«" & vbCrLf & vbCrLf & _
+               "·µË Ëßµ—«‡≈¢¢÷Èπ‡«Á∫‰¡Ë ”‡√Á® (HTTP " & http.Status & ")" & vbCrLf & _
                Left$(http.responseText, 300) & vbCrLf & vbCrLf & _
-               "‡πÄ‡∏ß‡πá‡∏ö‡∏à‡∏∞‡∏≠‡∏±‡∏õ‡πÄ‡∏î‡∏ï‡πÄ‡∏≠‡∏á‡∏£‡∏≠‡∏ö‡∏´‡∏ô‡πâ‡∏≤ ‡πÑ‡∏°‡πà‡∏ï‡πâ‡∏≠‡∏á‡∏ó‡∏≥‡∏≠‡∏∞‡πÑ‡∏£‡πÄ‡∏û‡∏¥‡πà‡∏°", _
-               vbExclamation, "‡πÄ‡∏ß‡πá‡∏ö‡∏ï‡∏≤‡∏£‡∏≤‡∏á‡πÄ‡∏£‡∏∑‡∏≠"
+               "‡«Á∫®–Õ—ª‡¥µ‡Õß√Õ∫ÀπÈ“ ‰¡ËµÈÕß∑”Õ–‰√‡æ‘Ë¡", _
+               vbExclamation, "‡«Á∫µ“√“ß‡√◊Õ"
     End If
     Exit Sub
 
 Fail:
-    ' ‡πÄ‡∏ô‡πá‡∏ï‡∏•‡πà‡∏° / proxy ‡∏ö‡∏•‡πá‡∏≠‡∏Å / ‡∏≠‡∏∞‡πÑ‡∏£‡∏Å‡πá‡∏ï‡∏≤‡∏° - ‡πÅ‡∏à‡πâ‡∏á‡πÅ‡∏•‡πâ‡∏ß‡∏õ‡∏•‡πà‡∏≠‡∏¢‡∏ú‡πà‡∏≤‡∏ô
-    Application.StatusBar = "‡∏™‡πà‡∏á‡∏Ç‡∏∂‡πâ‡∏ô‡πÄ‡∏ß‡πá‡∏ö‡πÑ‡∏°‡πà‡∏™‡∏≥‡πÄ‡∏£‡πá‡∏à: " & Err.Description
+    ' ‡πÁµ≈Ë¡ / proxy ∫≈ÁÕ° / Õ–‰√°Áµ“¡ - ·®Èß·≈È«ª≈ËÕ¬ºË“π
+    Application.StatusBar = " Ëß¢÷Èπ‡«Á∫‰¡Ë ”‡√Á®: " & Err.Description
 End Sub
 
 
-'--- ‡∏£‡∏ß‡∏ö‡∏ï‡∏±‡∏ß‡πÄ‡∏•‡∏Ç‡∏Ç‡∏≠‡∏á‡πÄ‡∏£‡∏∑‡∏≠‡πÑ‡∏°‡πà‡∏Å‡∏µ‡πà‡∏•‡∏≥‡∏•‡πà‡∏≤‡∏™‡∏∏‡∏î‡∏à‡∏≤‡∏Å‡∏ä‡∏µ‡∏ï Raw data ‡πÄ‡∏õ‡πá‡∏ô JSON -------------
+'--- √«∫µ—«‡≈¢¢Õß‡√◊Õ‰¡Ë°’Ë≈”≈Ë“ ÿ¥®“°™’µ Raw data ‡ªÁπ JSON -------------
 Private Function BuildFigures() As String
     Dim ws As Worksheet
     On Error Resume Next
@@ -101,7 +101,7 @@ Private Function BuildFigures() As String
 
     For r = firstWanted To lastRow
         Dim no As Long
-        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. ‡πÄ‡∏ä‡πà‡∏ô "995th"
+        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. ‡™Ëπ "995th"
         If no > 0 Then
             Dim s As String
             s = "{""no"":" & no
@@ -126,7 +126,7 @@ Private Function BuildFigures() As String
 End Function
 
 
-'--- ‡∏ï‡∏±‡∏ß‡∏ä‡πà‡∏ß‡∏¢ ------------------------------------------------------------
+'--- µ—«™Ë«¬ ------------------------------------------------------------
 Private Function CargoNo(ByVal s As String) As Long
     Dim i As Long, d As String
     For i = 1 To Len(s)
@@ -140,13 +140,13 @@ Private Function CargoNo(ByVal s As String) As Long
 End Function
 
 Private Function NumField(ByVal key As String, ByVal v As Variant) As String
-    If Not IsNumeric(v) Then Exit Function          ' ‡∏ß‡πà‡∏≤‡∏á / #N/A -> ‡πÑ‡∏°‡πà‡∏™‡πà‡∏á‡∏ü‡∏¥‡∏•‡∏î‡πå‡∏ô‡∏µ‡πâ
+    If Not IsNumeric(v) Then Exit Function          ' «Ë“ß / #N/A -> ‰¡Ë Ëßø‘≈¥Ïπ’È
     Dim d As Double
     d = CDbl(v)
     If d <= 0 Then Exit Function
     Dim t As String
     t = Format$(Round(d, 3), "0.###")
-    t = Replace(t, ",", ".")                        ' ‡∏Å‡∏±‡∏ô‡πÄ‡∏Ñ‡∏£‡∏∑‡πà‡∏≠‡∏á‡∏ó‡∏µ‡πà‡πÉ‡∏ä‡πâ , ‡πÄ‡∏õ‡πá‡∏ô‡∏à‡∏∏‡∏î‡∏ó‡∏®‡∏ô‡∏¥‡∏¢‡∏°
+    t = Replace(t, ",", ".")                        ' °—π‡§√◊ËÕß∑’Ë„™È , ‡ªÁπ®ÿ¥∑»π‘¬¡
     NumField = ",""" & key & """:" & t
 End Function
 
@@ -162,7 +162,7 @@ End Function
 Private Function IsoStr(ByVal v As Variant) As String
     If IsError(v) Then Exit Function
     If Not IsDate(v) Then Exit Function
-    If CDbl(CDate(v)) <= 1 Then Exit Function       ' ‡πÄ‡∏ß‡∏•‡∏≤ 00:00 ‡∏•‡∏≠‡∏¢ ‡πÜ = ‡∏¢‡∏±‡∏á‡πÑ‡∏°‡πà‡∏°‡∏µ‡∏Ç‡πâ‡∏≠‡∏°‡∏π‡∏•
+    If CDbl(CDate(v)) <= 1 Then Exit Function       ' ‡«≈“ 00:00 ≈Õ¬ Ê = ¬—ß‰¡Ë¡’¢ÈÕ¡Ÿ≈
     IsoStr = Format$(v, "yyyy-mm-dd") & "T" & Format$(v, "hh:nn:ss")
 End Function
 

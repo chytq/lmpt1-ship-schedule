@@ -11,3 +11,6 @@ watch.log
 .watch_state.json
 sample/*.xlsx
 _src/
+
+# สำเนาที่ใส่ token แล้ว - ห้ามขึ้น git เด็ดขาด (repo เป็น public)
+*.local.bas
