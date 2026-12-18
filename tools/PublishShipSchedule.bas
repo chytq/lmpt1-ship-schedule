@@ -176,6 +176,11 @@ Private Function NumField(ByVal key As String, ByVal v As Variant) As String
     Dim t As String
     t = Format$(Round(d, 3), "0.###")
     t = Replace(t, ",", ".")                        ' กันเครื่องที่ใช้ , เป็นจุดทศนิยม
+    ' Format$ ใส่จุดทิ้งท้ายให้จำนวนเต็ม 30 -> "30." ซึ่งทำให้ JSON พังทั้งก้อน
+    Do While Right$(t, 1) = "."
+        t = Left$(t, Len(t) - 1)
+    Loop
+    If Len(t) = 0 Then Exit Function
     NumField = ",""" & key & """:" & t
 End Function
 
