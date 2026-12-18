@@ -227,6 +227,7 @@ def _num(val):
 
 
 _COCARD_CACHE: dict = {}
+_COCARD_WARNED: set = set()
 
 
 def load_cocard_index(cocard_path, sheet=COCARD_SHEET):
@@ -405,7 +406,10 @@ def load_vessels(excel_path, sheet, year, months, cocard_path=None):
             _apply_cocard(vessels, load_cocard_index(cocard_path))
         except (OSError, ValueError, KeyError) as e:
             # อ่าน CO Card ไม่ได้ (ไฟล์ถูกล็อก / ยังไม่ sync) — ใช้ค่าจาก Work plan ต่อ
-            print(f"  เตือน: อ่าน CO Card ไม่ได้ ({e}) — ใช้ค่าเดิมจาก Work plan")
+            # เตือนครั้งเดียวพอ ไม่งั้น build ทีนึงพ่นซ้ำทุกปีทุกหน้า
+            if str(cocard_path) not in _COCARD_WARNED:
+                _COCARD_WARNED.add(str(cocard_path))
+                print(f"  เตือน: อ่าน CO Card ไม่ได้ ({e}) — ใช้ค่าเดิมจาก Work plan")
     return sorted(vessels, key=lambda v: (v['month'], v['day'])), skipped
 
 
@@ -563,3 +567,112 @@ def build_calendar(vessels, month, year, update_str, W=1500, H=950):
     draw.text((mx, H-68), 'Update',     font=f_upd,  fill=RED)
     draw.text((mx, H-42), update_str,   font=f_updv, fill=NAVY)
     return img
+
+
+# ─── SNAPSHOT (ข้อมูลเรือที่แกะจาก Excel แล้ว เก็บเป็น JSON ใน repo) ──────────
+# แยกการอัปเดตเป็น 2 จังหวะ ตามที่ใช้งานจริง:
+#   - ชั้นแผน (ชื่อเรือ/Berth/LM/วันที่) มาจาก Work plan ซึ่งอยู่ใน OneDrive ของ
+#     คนเดียว อัปเดตช้าได้ จึงเก็บค่าล่าสุดไว้ใน snapshot
+#   - ชั้นตัวเลขจริง (Actual volume/เวลา IMS) มาจาก CO Card ที่ทั้งทีมเปิดได้
+#     ต้องสดเสมอ — macro ตอนปิดงานจะส่งเฉพาะตัวเลขพวกนี้มาแปะทับ snapshot
+# ผลคือ build เว็บได้โดยไม่ต้องมีไฟล์ Excel สักไฟล์ จะรันบน GitHub ก็ได้
+SNAPSHOT_VERSION = 1
+
+# ฟิลด์ที่ macro ตอนปิดงานส่งมาทับได้ — นอกจากนี้ห้ามแตะ
+FIGURE_FIELDS = ('qty', 'qty_actual', 'surveyor', 'agent',
+                 'tua', 'plan_lay', 'act_lay', 't_rampup', 't_rampdn')
+
+
+def save_snapshot(path, by_year, sources=None):
+    """เขียน snapshot ของเรือทุกปีลงไฟล์ JSON
+
+    by_year: {ปี: [vessel, ...]} ตามที่ load_vessels คืนมา
+    """
+    import json
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        'version': SNAPSHOT_VERSION,
+        'generated': datetime.now().isoformat(timespec='seconds'),
+        'sources': sources or {},
+        'years': {str(y): v for y, v in sorted(by_year.items())},
+    }
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True),
+                 encoding='utf-8')
+    return sum(len(v) for v in by_year.values())
+
+
+def load_snapshot(path):
+    """อ่าน snapshot คืน (by_year, meta) — by_year เป็น {ปี(int): [vessel, ...]}"""
+    import json
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    ver = data.get('version')
+    if ver != SNAPSHOT_VERSION:
+        raise ValueError(f"snapshot เวอร์ชัน {ver} ไม่ตรงกับที่โค้ดรองรับ ({SNAPSHOT_VERSION})")
+    by_year = {int(y): v for y, v in data.get('years', {}).items()}
+    meta = {k: data[k] for k in ('generated', 'sources') if k in data}
+    return by_year, meta
+
+
+def _parse_pob(val):
+    """POB ที่ macro ส่งมา — ISO string หรือเลข serial ของ Excel"""
+    if val in (None, '', 0):
+        return None
+    if isinstance(val, (int, float)):
+        try:
+            return datetime(1899, 12, 30) + timedelta(days=float(val))
+        except (ValueError, OverflowError):
+            return None
+    try:
+        return datetime.fromisoformat(str(val).strip().replace('Z', ''))
+    except ValueError:
+        return None
+
+
+def apply_figures(by_year, figures):
+    """แปะตัวเลขจาก CO Card ลง snapshot จับคู่ด้วยเลข cargo ของ terminal
+
+    figures: [{'no': 995, 'qty': ..., 'act': ..., 'pob': '2026-12-17T06:00:00',
+               'sv': 'SGS', 'ag': 'GAC', 'tua': ..., 'pl': ..., 'al': ...,
+               'ru': ..., 'rd': ...}, ...]
+    คืน (จำนวนลำที่อัปเดต, จำนวนฟิลด์ที่เปลี่ยนจริง, [เลข cargo ที่หาไม่เจอ])
+    """
+    by_no = {}
+    for v in (x for lst in by_year.values() for x in lst):
+        n = _cargo_no(v.get('cargo_t1'))
+        if n is not None:
+            by_no[n] = v
+    MAP = (('qty', 'qty', _num), ('qty_actual', 'act', _num),
+           ('tua', 'tua', _hours), ('plan_lay', 'pl', _hours),
+           ('act_lay', 'al', _hours), ('t_rampup', 'ru', _hours),
+           ('t_rampdn', 'rd', _hours))
+    ships = fields = 0
+    missing = []
+    for row in figures:
+        n = _cargo_no(row.get('no'))
+        v = by_no.get(n) if n is not None else None
+        if v is None:
+            missing.append(row.get('no'))
+            continue
+        touched = False
+        for dst, src, conv in MAP:
+            val = conv(row.get(src))
+            if val is not None and v.get(dst) != val:
+                v[dst] = val
+                fields += 1
+                touched = True
+        for dst, src in (('surveyor', 'sv'), ('agent', 'ag')):
+            val = _as_name(row.get(src))
+            if val and v.get(dst) != val:
+                v[dst] = val
+                fields += 1
+                touched = True
+        pob = _parse_pob(row.get('pob'))
+        if pob is not None:
+            eta = parse_eta(pob, v.get('day'), v.get('month'))
+            if eta and v.get('eta') != eta:
+                v['eta'] = eta
+                fields += 1
+                touched = True
+        ships += bool(touched)
+    return ships, fields, missing

@@ -175,6 +175,51 @@ def admin_required(view):
     return wrapper
 
 
+# ─── โหมด snapshot (build โดยไม่ต้องมีไฟล์ Excel) ───────────────────────────
+# ตั้ง USE_SNAPSHOT=1 แล้วเว็บจะอ่านเรือจาก data/vessels.json แทน Excel
+# ใช้ตอนรันบน GitHub ซึ่งแตะไฟล์บน SharePoint ไม่ได้ (ดู core.save_snapshot)
+SNAPSHOT_FILE = BASE_DIR / "data" / "vessels.json"
+USE_SNAPSHOT = os.environ.get("USE_SNAPSHOT", "").strip().lower() in ("1", "true", "yes", "on")
+
+_snap_cache: dict = {}
+
+
+def snapshot_source():
+    """ไฟล์ snapshot ที่จะใช้แทน Excel — None ถ้าไม่ได้อยู่ในโหมดนี้"""
+    if not USE_SNAPSHOT:
+        return None
+    return SNAPSHOT_FILE if SNAPSHOT_FILE.exists() else None
+
+
+def snapshot_data():
+    """(by_year, meta) จาก snapshot — None ถ้าไม่ได้อยู่ในโหมดนี้"""
+    p = snapshot_source()
+    if p is None:
+        return None
+    st = p.stat()
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    hit = _snap_cache.get(key)
+    if hit is None:
+        _snap_cache.clear()
+        hit = _snap_cache[key] = core.load_snapshot(p)
+    return hit
+
+
+def get_vessels(excel, sheet, year, months):
+    """เรือของปี `year` เฉพาะเดือนใน `months` — อ่านจาก snapshot ถ้าเปิดโหมดนั้น
+
+    คืนรูปแบบเดียวกับ core.load_vessels คือ (vessels, skipped)
+    """
+    snap = snapshot_data()
+    if snap is None:
+        return core.load_vessels(excel, sheet, year, months,
+                                 cocard_path=cocard_source())
+    want = set(months)
+    rows = [dict(v) for v in snap[0].get(year, []) if v.get("month") in want]
+    rows.sort(key=lambda v: (v["month"], v["day"]))
+    return rows, []
+
+
 def excel_source():
     """คืน (path, kind) โดย kind เป็นหนึ่งใน 'sample' | 'upload' | 'real' | None
 
@@ -205,6 +250,9 @@ def year_choices(excel, sheet):
     """ปีที่มีข้อมูลจริงในไฟล์ + ปีปัจจุบันเสมอ
     (cache ไว้ตาม mtime ของไฟล์ จะได้ไม่ต้องเปิด workbook ใหม่ทุก request)"""
     now_year = datetime.now().year
+    snap = snapshot_data()
+    if snap is not None:
+        return sorted(set(snap[0]) | {now_year})
     if excel is None:
         return [now_year]
     key = (str(excel), excel.stat().st_mtime, sheet)
@@ -266,8 +314,7 @@ def next_vessel_period():
         return None
     for y in [y for y in year_choices(excel, DEFAULT_SHEET) if y >= now.year]:
         try:
-            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13),
-                                           cocard_path=cocard_source())
+            vessels, _ = get_vessels(excel, DEFAULT_SHEET, y, range(1, 13))
         except Exception:
             return None
         for v in vessels:                      # เรียงตาม (เดือน, วัน) มาแล้ว
@@ -312,14 +359,13 @@ def _calendar_page(pub):
     month, year, sheet = get_period()
     excel, source_kind = excel_source()
     ytd_vessels, skipped_all, error = [], [], None
-    if excel is None:
+    snap = snapshot_data()
+    if excel is None and snap is None:
         error = ("ยังไม่มีไฟล์ตารางเรือ — ผู้ดูแลระบบกรุณาอัปโหลดที่หน้า /admin")
     else:
         try:
             # อ่านรอบเดียวตั้งแต่ Jan ถึงเดือนที่เลือก แล้วแยกใช้ทั้งรายเดือนและสะสม
-            ytd_vessels, skipped_all = core.load_vessels(
-                excel, sheet, year, range(1, month + 1),
-                cocard_path=cocard_source())
+            ytd_vessels, skipped_all = get_vessels(excel, sheet, year, range(1, month + 1))
         except Exception as e:
             error = str(e)
 
@@ -349,8 +395,13 @@ def _calendar_page(pub):
     shipper_logos = {s: core.resolve_logo_key(s) for s in all_shippers}
     weeks = Calendar(firstweekday=6).monthdayscalendar(year, month)
 
-    file_mtime = None
-    if excel is not None:
+    # โหมด snapshot ไม่มีไฟล์ Excel ให้ดู mtime จึงใช้ค่าที่ snapshot จดไว้ตอนสร้าง
+    file_mtime = src_name = None
+    if snap is not None:
+        src = snap[1].get("sources", {})
+        file_mtime = src.get("workplan_mtime")
+        src_name = src.get("workplan_name")
+    elif excel is not None:
         file_mtime = datetime.fromtimestamp(excel.stat().st_mtime).strftime("%d/%m/%Y %H:%M")
 
     return render_template(
@@ -367,7 +418,7 @@ def _calendar_page(pub):
         ytd_lt=ytd_lt, ytd_spot=ytd_spot,
         ytd_label=("%s – %s %d" % (month_name[1][:3].upper(),
                                    month_name[month][:3].upper(), year)),
-        excel_name=excel.name if excel else None,
+        excel_name=src_name or (excel.name if excel else None),
         is_sample=(source_kind == "sample"),
         dashboard_href=url_for("dashboard"),
         ims_href=url_for("ims"),
@@ -390,13 +441,12 @@ def vessels_payload(years, public=False):
     ใช้ key สั้น ๆ เพราะไฟล์นี้ถูกโหลดลงเบราว์เซอร์ทั้งก้อน
     """
     excel = find_excel()
-    if excel is None:
+    if excel is None and snapshot_data() is None:
         return []
     out = []
     for y in sorted(years):
         try:
-            vessels, _ = core.load_vessels(excel, DEFAULT_SHEET, y, range(1, 13),
-                                           cocard_path=cocard_source())
+            vessels, _ = get_vessels(excel, DEFAULT_SHEET, y, range(1, 13))
         except Exception:
             continue
         for v in vessels:
@@ -524,8 +574,7 @@ def download_png():
     excel = find_excel()
     if excel is None:
         return "ยังไม่มีไฟล์ Excel", 404
-    vessels, _ = core.load_vessels(excel, sheet, year, [month],
-                                   cocard_path=cocard_source())
+    vessels, _ = get_vessels(excel, sheet, year, [month])
     upd = datetime.now().strftime("%d/%m/%y")
     img = core.build_calendar(vessels, month, year, upd)
     buf = io.BytesIO()

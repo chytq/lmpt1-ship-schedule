@@ -74,6 +74,16 @@ def assert_real_data():
     """
     import app as _app
     import core
+    # โหมด snapshot: ไม่มีไฟล์ Excel ให้ตรวจ แต่ยังต้องพิสูจน์ว่าอ่าน snapshot ได้จริง
+    snap = _app.snapshot_data()
+    if snap is not None:
+        if not snap[0] or not any(snap[0].values()):
+            raise SampleDataRefused(
+                "snapshot อ่านได้แต่ไม่มีเรือสักลำ — ยังไม่แตะเว็บของเดิม")
+        return _app.snapshot_source(), "snapshot"
+    if _app.USE_SNAPSHOT:
+        raise SampleDataRefused(
+            f"ตั้ง USE_SNAPSHOT=1 ไว้แต่ไม่พบไฟล์ {_app.SNAPSHOT_FILE}")
     path, kind = _app.excel_source()
     if kind == "sample" or _app.USE_SAMPLE:
         raise SampleDataRefused(
@@ -181,12 +191,42 @@ def build(years):
         write_landing(fname, prefix, f"{prefix}{ly}-{lm:02d}.html", years_js)
 
     write_extras(years)
+    write_snapshot(years)
     size_mb = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file()) / 1024 / 1024
     print()
     print(f"เสร็จ — {pages} หน้า, รวม {size_mb:.1f} MB")
     print(f"อยู่ที่: {DIST}")
     print()
     print("อัปเดตเว็บ:  git add -A  &&  git commit -m \"update schedule\"  &&  git push")
+
+
+def write_snapshot(years):
+    """เก็บเรือที่แกะจาก Excel แล้วลง data/vessels.json
+
+    นี่คือไฟล์ที่ทำให้ build เว็บได้โดยไม่ต้องมี Excel — GitHub Actions ใช้ไฟล์นี้
+    คู่กับตัวเลขที่ macro ตอนปิดงานส่งมา ถ้ากำลัง build จาก snapshot อยู่แล้ว
+    ก็ไม่ต้องเขียนทับตัวเอง
+    """
+    import app as _app
+    import core
+    if _app.snapshot_data() is not None:
+        return
+    by_year, sources = {}, {}
+    excel = _app.find_excel()
+    co = _app.cocard_source()
+    for y in sorted(years):
+        v, _ = core.load_vessels(excel, _app.DEFAULT_SHEET, y, range(1, 13),
+                                 cocard_path=co)
+        if v:
+            by_year[y] = v
+    for key, f in (("workplan", excel), ("cocard", co)):
+        if f:
+            f = Path(f)
+            sources[f"{key}_name"] = f.name
+            sources[f"{key}_mtime"] = datetime.fromtimestamp(
+                f.stat().st_mtime).strftime("%d/%m/%Y %H:%M")
+    n = core.save_snapshot(_app.SNAPSHOT_FILE, by_year, sources)
+    print(f"  data/vessels.json: {n} รายการ  (ใช้ build โดยไม่ต้องมี Excel)")
 
 
 def write_landing(fname, prefix, landing, years_js):
@@ -282,6 +322,9 @@ def default_years():
     import app as _app
     import core
     now_year = datetime.now().year
+    snap = _app.snapshot_data()
+    if snap is not None:
+        return sorted(set(snap[0]) | {now_year})
     excel = _app.find_excel()
     if excel is None:
         return [now_year]

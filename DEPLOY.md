@@ -80,50 +80,72 @@ git push
 
 ---
 
-## อัปเดตอัตโนมัติโดยไม่ต้องเปิดคอม (GitHub Actions)
+## อัปเดต Actual volume อัตโนมัติ ตอนกด macro ปิดงาน
 
-ไฟล์ `.github/workflows/update-site.yml` ทำหน้าที่แทน `UPDATE_WEB.bat` บนเครื่องคุณ
-โหลด Excel 2 ไฟล์จาก OneDrive -> build -> commit `docs/` ให้เอง ทุกชั่วโมง
+ข้อมูลเว็บแบ่งเป็น 2 ชั้น อัปเดตคนละจังหวะ:
 
-### ต้องตั้ง secret 2 ตัวก่อน
+| ชั้น | มาจาก | อัปเดตเมื่อไหร่ | ใครทำ |
+|---|---|---|---|
+| แผน (ชื่อเรือ, Berth, LM, วันที่) | `Work plan for LO.xlsm` | ดีเลย์ได้ | เครื่องที่มี Work plan รัน `UPDATE_WEB.bat` |
+| ตัวเลขจริง (Actual volume, เวลา IMS) | `CO Card.xlsm` | ทันทีที่ปิดงาน | macro บนเครื่องใครก็ได้ |
 
-ไปที่ repo บน GitHub > **Settings** > **Secrets and variables** > **Actions** >
-**New repository secret** แล้วสร้าง 2 อัน:
+ชั้นแผนถูกเก็บไว้ใน `data/vessels.json` ทำให้ build เว็บได้**โดยไม่ต้องมีไฟล์
+Excel สักไฟล์** GitHub จึงสร้างเว็บเองได้เมื่อ macro ส่งตัวเลขมา
 
-| ชื่อ secret | ใส่อะไร |
+### ตั้งค่าครั้งเดียว
+
+**1. สร้าง token**
+
+GitHub > Settings > Developer settings > Personal access tokens >
+**Fine-grained tokens** > Generate new token
+
+| ช่อง | ใส่อะไร |
 |---|---|
-| `WORKPLAN_URL` | ลิงก์ดาวน์โหลดตรงของ `Work plan for LO.xlsm` |
-| `COCARD_URL` | ลิงก์ดาวน์โหลดตรงของ `CO Card.xlsm` |
+| Repository access | Only select repositories > `lmpt1-ship-schedule` |
+| Permissions > Repository | **Actions: Read and write** (อันเดียว ไม่ต้องให้อย่างอื่นเลย) |
+| Expiration | ตั้งเตือนไว้ในปฏิทินด้วย พอหมดอายุต้องสร้างใหม่ |
 
-วิธีทำลิงก์: เปิดไฟล์ใน OneDrive บนเว็บ > **Share** > เปลี่ยนเป็น
-**Anyone with the link** > **Copy link** แล้วเติม `&download=1` ต่อท้าย
-(ถ้าลิงก์ยังไม่มี `?` ให้ใช้ `?download=1` แทน)
+> token นี้ **เขียนไฟล์ใน repo ไม่ได้แม้แต่ไฟล์เดียว** ทำได้อย่างเดียวคือ
+> สั่งให้ workflow ทำงาน การ commit เป็นหน้าที่ของ `GITHUB_TOKEN` ของ
+> workflow เอง ซึ่งไม่มีใครเอาออกไปได้
 
-> ลิงก์นี้ = ใครก็ตามที่ได้ลิงก์ไปจะโหลดไฟล์ Excel ได้ทั้งไฟล์
-> เก็บไว้ใน GitHub Secrets เท่านั้น ห้ามเขียนลงในโค้ดหรือ commit เด็ดขาด
-> ถ้านโยบายบริษัทไม่ให้แชร์แบบนี้ ให้เปลี่ยนไปใช้ Microsoft Graph
-> (ขอ IT สร้าง Azure AD app) แล้วแก้แค่ step "ดาวน์โหลดไฟล์ Excel ต้นทาง"
+**2. ใส่ token ในไฟล์ Excel**
 
-### หลังตั้ง secret แล้ว
+เปิด `CO Card.xlsm` > Alt+F11 > File > Import File >
+เลือก `tools/PublishShipSchedule.bas` แล้วแก้บรรทัดนี้:
 
-1. ไปแท็บ **Actions** > **update site** > **Run workflow** เพื่อทดสอบทันที
-2. ถ้าผ่าน ให้**ปิด watcher บนเครื่องคุณ** ด้วย `STOP_AUTO_UPDATE.bat`
-   ไม่งั้นสองตัวจะแย่งกัน push
+```vb
+Private Const GH_TOKEN   As String = ""      ' <- วาง token ตรงนี้
+```
 
-### ด่านกันพลาดที่ใส่ไว้
+**3. ต่อเข้ากับ macro เดิม**
 
-- ลิงก์หมดอายุ/ถูกเพิกถอน -> ได้หน้า HTML แทนไฟล์ Excel -> workflow ฟ้องแล้วหยุด
-  **ไม่แตะเว็บของเดิม**
-- CO Card อ่านได้แต่ข้อมูลน้อยผิดปกติ หรือจับคู่ cargo ไม่ได้ -> หยุดเหมือนกัน
-  (กันไม่ให้เว็บเงียบ ๆ กลับไปใช้ค่าเก่าที่ค้างอยู่ใน Work plan)
-- ข้อมูลเหมือนเดิม หรือต่างแค่บรรทัดเวลา -> ไม่สร้าง commit ให้รกประวัติ
+ใน `CreateUnloadingOperationsEmail` เติมบรรทัดนี้ก่อน `End Sub`:
 
-### ข้อจำกัดที่ควรรู้
+```vb
+    Call PublishActualVolume
+```
 
-- cron ของ GitHub มักช้ากว่าเวลาที่ตั้งไว้ 5-15 นาที ไม่ใช่ "อัปเดตทันทีที่เซฟ"
-- ตัวเลขขนถ่าย/เวลา IMS มาจาก `CO Card.xlsm` ตรง ๆ จึงสดเสมอ
-  แต่ **แผนเรือล่วงหน้า** (ชื่อเรือ/วันที่) ยังมาจาก `Work plan for LO.xlsm`
-  ซึ่งต้องมีคนพิมพ์และเซฟตามปกติ
+เท่านี้ทุกครั้งที่มีคนกดสร้างอีเมลปิดงาน ตัวเลขของเรือ 25 ลำล่าสุดจะถูกส่งขึ้น
+GitHub แล้วเว็บจะอัปเดตเองใน 1-2 นาที ถ้าส่งไม่สำเร็จ (เน็ตล่ม/token หมดอายุ)
+macro จะแจ้งเตือนแต่**ไม่ทำให้ขั้นตอนสร้างอีเมลพัง**
+
+### ด่านกันพลาด
+
+ฝั่ง GitHub ตรวจทุกค่าก่อนเผยแพร่ (`tools/apply_figures.py`) ถ้าไม่ผ่านจะหยุด
+ทันทีและ**ไม่แตะเว็บของเดิม**:
+
+- ปริมาณต้องอยู่ใน 0-300,000 m3 / เวลาขนถ่าย 0-240 ชม. / ramp 0-48 ชม.
+- ส่งมาเกิน 300 ลำต่อครั้ง = ผิดปกติ ตีกลับ
+- JSON พัง หรือเลข cargo ไม่ถูกต้อง = ตีกลับ
+- เลข cargo ที่ยังไม่มีในชั้นแผน = ข้ามไปเฉย ๆ (เดี๋ยวรอบหน้าก็เจอ)
+- ถ้าตัวเลขเหมือนเดิม = ไม่สร้าง commit
+
+### อัปเดตชั้นแผน
+
+เวลาเพิ่มเรือใหม่ / แก้ Berth / แก้ Loading Master ใน Work plan ให้รัน
+`UPDATE_WEB.bat` บนเครื่องที่มีไฟล์นั้น เหมือนเดิมทุกอย่าง — มันจะอัปเดตทั้ง
+เว็บและ `data/vessels.json` ให้พร้อมกัน
 
 ## เรื่องที่ต้องรู้
 

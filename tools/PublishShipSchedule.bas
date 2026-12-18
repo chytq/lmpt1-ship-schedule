@@ -1,0 +1,188 @@
+Attribute VB_Name = "PublishShipSchedule"
+'=========================================================================
+' ส่งตัวเลขขนถ่ายล่าสุดขึ้นเว็บตารางเรือ (GitHub Pages)
+'
+' วิธีใช้: เรียก PublishActualVolume จากท้าย CreateUnloadingOperationsEmail
+'   Call PublishActualVolume
+'
+' ตัวนี้ "ไม่" ส่งไฟล์ Excel ขึ้นไป ส่งแค่ตัวเลขของเรือไม่กี่ลำล่าสุด
+' (เลข cargo, ปริมาณ, เวลา, surveyor, agent) ซึ่งเป็นข้อมูลที่ขึ้นเว็บอยู่แล้ว
+'
+' TOKEN ที่ใช้มีสิทธิ์ "Actions: read and write" อย่างเดียว
+' เขียนไฟล์ใน repo ไม่ได้แม้แต่ไฟล์เดียว คนที่ก๊อป token ออกไปทำได้แค่
+' สั่งให้เว็บ build ใหม่พร้อมตัวเลขที่เขาแต่งเอง ซึ่งเขาแก้ใน CO Card
+' ได้อยู่แล้ว และฝั่ง GitHub ยังตรวจกรอบค่าทุกตัวก่อนเผยแพร่อีกชั้น
+'=========================================================================
+Option Explicit
+
+' ─── ตั้งค่า ────────────────────────────────────────────────────────────
+Private Const GH_OWNER   As String = "chytq"
+Private Const GH_REPO    As String = "lmpt1-ship-schedule"
+Private Const GH_FLOW    As String = "update-site.yml"
+Private Const GH_BRANCH  As String = "main"
+
+' วาง fine-grained PAT ตรงนี้ (ขึ้นต้นด้วย github_pat_...)
+' ว่างไว้ = ปิดการส่ง (macro จะทำงานต่อตามปกติ ไม่มีอะไรพัง)
+Private Const GH_TOKEN   As String = ""
+
+Private Const SHEET_RAW  As String = "Raw data"
+Private Const FIRST_ROW  As Long = 4       ' แถว 1-3 เป็นหัวตาราง
+Private Const SEND_LAST  As Long = 25      ' ส่งเรือกี่ลำล่าสุด
+' ─────────────────────────────────────────────────────────────────────────
+
+
+Public Sub PublishActualVolume()
+    On Error GoTo Fail                     ' ห้ามทำให้ขั้นตอนสร้างอีเมลพัง
+
+    If Len(GH_TOKEN) = 0 Then
+        Application.StatusBar = "ยังไม่ได้ตั้ง token - ไม่ได้ส่งขึ้นเว็บ"
+        Exit Sub
+    End If
+
+    Dim payload As String
+    payload = BuildFigures()
+    If Len(payload) = 0 Then
+        Application.StatusBar = "ไม่พบข้อมูลเรือที่จะส่งขึ้นเว็บ"
+        Exit Sub
+    End If
+
+    Dim body As String
+    body = "{""ref"":""" & GH_BRANCH & """,""inputs"":{""cocard"":""" _
+         & JsonEsc(payload) & """}}"
+
+    Dim url As String
+    url = "https://api.github.com/repos/" & GH_OWNER & "/" & GH_REPO & _
+          "/actions/workflows/" & GH_FLOW & "/dispatches"
+
+    Dim http As Object
+    Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+    http.setTimeouts 5000, 5000, 15000, 30000
+    http.Open "POST", url, False
+    http.setRequestHeader "Authorization", "Bearer " & GH_TOKEN
+    http.setRequestHeader "Accept", "application/vnd.github+json"
+    http.setRequestHeader "X-GitHub-Api-Version", "2022-11-28"
+    http.setRequestHeader "Content-Type", "application/json"
+    http.setRequestHeader "User-Agent", "LMPT1-ShipSchedule"
+    http.send body
+
+    If http.Status = 204 Then
+        Application.StatusBar = "ส่งตัวเลขขึ้นเว็บแล้ว - เว็บจะอัปเดตใน 1-2 นาที"
+    Else
+        MsgBox "สร้างอีเมลเรียบร้อยแล้ว" & vbCrLf & vbCrLf & _
+               "แต่ส่งตัวเลขขึ้นเว็บไม่สำเร็จ (HTTP " & http.Status & ")" & vbCrLf & _
+               Left$(http.responseText, 300) & vbCrLf & vbCrLf & _
+               "เว็บจะอัปเดตเองรอบหน้า ไม่ต้องทำอะไรเพิ่ม", _
+               vbExclamation, "เว็บตารางเรือ"
+    End If
+    Exit Sub
+
+Fail:
+    ' เน็ตล่ม / proxy บล็อก / อะไรก็ตาม - แจ้งแล้วปล่อยผ่าน
+    Application.StatusBar = "ส่งขึ้นเว็บไม่สำเร็จ: " & Err.Description
+End Sub
+
+
+'--- รวบตัวเลขของเรือไม่กี่ลำล่าสุดจากชีต Raw data เป็น JSON -------------
+Private Function BuildFigures() As String
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(SHEET_RAW)
+    On Error GoTo 0
+    If ws Is Nothing Then Exit Function
+
+    Dim lastRow As Long, firstWanted As Long, r As Long, n As Long
+    lastRow = ws.Cells(ws.Rows.Count, "H").End(xlUp).Row    ' H = Ship's Name
+    If lastRow < FIRST_ROW Then Exit Function
+    firstWanted = lastRow - SEND_LAST + 1
+    If firstWanted < FIRST_ROW Then firstWanted = FIRST_ROW
+
+    Dim parts() As String
+    ReDim parts(0 To lastRow - firstWanted)
+
+    For r = firstWanted To lastRow
+        Dim no As Long
+        no = CargoNo(CStr(ws.Cells(r, "G").Value))          ' G = No. เช่น "995th"
+        If no > 0 Then
+            Dim s As String
+            s = "{""no"":" & no
+            s = s & NumField("qty", ws.Cells(r, "AL").Value)   ' Unloading Quantity
+            s = s & NumField("act", ws.Cells(r, "DY").Value)   ' Total Unloaded Quantity
+            s = s & NumField("tua", ws.Cells(r, "EU").Value)   ' TUA
+            s = s & NumField("pl", ws.Cells(r, "EP").Value)    ' Plan Laytime
+            s = s & NumField("al", ws.Cells(r, "EQ").Value)    ' Actual Laytime
+            s = s & NumField("ru", ws.Cells(r, "EV").Value)    ' All Fast - Start Ramp Up
+            s = s & NumField("rd", ws.Cells(r, "EW").Value)    ' Ramp Down - Disconnect
+            s = s & TxtField("sv", ws.Cells(r, "FS").Value)    ' Surveyor
+            s = s & TxtField("ag", ws.Cells(r, "FT").Value)    ' Agent
+            s = s & TxtField("pob", IsoStr(ws.Cells(r, "AN").Value))   ' POB
+            parts(n) = s & "}"
+            n = n + 1
+        End If
+    Next r
+
+    If n = 0 Then Exit Function
+    ReDim Preserve parts(0 To n - 1)
+    BuildFigures = "[" & Join(parts, ",") & "]"
+End Function
+
+
+'--- ตัวช่วย ------------------------------------------------------------
+Private Function CargoNo(ByVal s As String) As Long
+    Dim i As Long, d As String
+    For i = 1 To Len(s)
+        If Mid$(s, i, 1) Like "#" Then
+            d = d & Mid$(s, i, 1)
+        ElseIf Len(d) > 0 Then
+            Exit For
+        End If
+    Next i
+    If Len(d) > 0 And Len(d) <= 9 Then CargoNo = CLng(d)
+End Function
+
+Private Function NumField(ByVal key As String, ByVal v As Variant) As String
+    If Not IsNumeric(v) Then Exit Function          ' ว่าง / #N/A -> ไม่ส่งฟิลด์นี้
+    Dim d As Double
+    d = CDbl(v)
+    If d <= 0 Then Exit Function
+    Dim t As String
+    t = Format$(Round(d, 3), "0.###")
+    t = Replace(t, ",", ".")                        ' กันเครื่องที่ใช้ , เป็นจุดทศนิยม
+    NumField = ",""" & key & """:" & t
+End Function
+
+Private Function TxtField(ByVal key As String, ByVal v As Variant) As String
+    Dim t As String
+    If IsError(v) Then Exit Function
+    t = Trim$(CStr(v))
+    If Len(t) = 0 Or t = "0" Then Exit Function
+    If Len(t) > 60 Then t = Left$(t, 60)
+    TxtField = ",""" & key & """:""" & JsonEsc(t) & """"
+End Function
+
+Private Function IsoStr(ByVal v As Variant) As String
+    If IsError(v) Then Exit Function
+    If Not IsDate(v) Then Exit Function
+    If CDbl(CDate(v)) <= 1 Then Exit Function       ' เวลา 00:00 ลอย ๆ = ยังไม่มีข้อมูล
+    IsoStr = Format$(v, "yyyy-mm-dd") & "T" & Format$(v, "hh:nn:ss")
+End Function
+
+Private Function JsonEsc(ByVal s As String) As String
+    Dim i As Long, ch As String, sb As String
+    For i = 1 To Len(s)
+        ch = Mid$(s, i, 1)
+        Select Case ch
+            Case """": sb = sb & "\"""
+            Case "\":  sb = sb & "\\"
+            Case vbCr: sb = sb & "\r"
+            Case vbLf: sb = sb & "\n"
+            Case vbTab: sb = sb & "\t"
+            Case Else
+                If AscW(ch) < 32 Then
+                    sb = sb & "\u" & Right$("000" & Hex$(AscW(ch)), 4)
+                Else
+                    sb = sb & ch
+                End If
+        End Select
+    Next i
+    JsonEsc = sb
+End Function
