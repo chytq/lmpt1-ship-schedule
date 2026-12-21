@@ -64,11 +64,16 @@ def resolve_logo_key(shipper):
     return None
 
 def _first_number(row, cols):
-    """ค่าตัวเลขแรกที่ไม่ใช่ 0 จากรายการ index คอลัมน์ (ไม่มีคืน None)"""
+    """ค่าตัวเลขแรกที่ไม่ใช่ 0 จากรายการ index คอลัมน์ (ไม่มีคืน None)
+
+    ปัด 3 ตำแหน่งให้ตรงกับที่มาโครปิดงานส่งมา — ค่าที่เป็นผลของสูตรมีเศษ
+    floating point ต่อท้าย (157832.05800000002) ถ้าไม่ปัด ค่าเดียวกันจะถูก
+    นับว่า "เปลี่ยน" สลับไปมาทุกครั้งที่ build ทำให้มี commit เปล่า ๆ
+    """
     for i in cols:
         try:
             f = float(row[i])
-            if f: return f
+            if f: return round(f, 3)
         except (TypeError, ValueError):
             pass
     return None
@@ -655,15 +660,23 @@ def apply_figures(by_year, figures):
             missing.append(row.get('no'))
             continue
         touched = False
+        # คีย์ที่ไม่ได้ส่งมา = CO Card ยังบอกไม่ได้ (#N/A) ให้คงค่าเดิมไว้
+        # คีย์ที่ส่งมาเป็น null = ช่องนั้นว่างจริง สั่งล้างค่าเดิมทิ้ง
         for dst, src, conv in MAP:
-            val = conv(row.get(src))
-            if val is not None and v.get(dst) != val:
+            if src not in row:
+                continue
+            val = conv(row[src])
+            if v.get(dst) != val:
                 v[dst] = val
                 fields += 1
                 touched = True
         for dst, src in (('surveyor', 'sv'), ('agent', 'ag')):
-            val = _as_name(row.get(src))
-            if val and v.get(dst) != val:
+            if src not in row:
+                continue
+            val = _as_name(row[src]) or None
+            # build จาก Work plan เก็บช่องว่างเป็น '' ส่วนมาโครส่ง null มา
+            # ทั้งคู่แปลว่า "ไม่มีค่า" ถ้าไม่ปรับให้เท่ากันจะสลับกันทุกรอบ
+            if (v.get(dst) or None) != val:
                 v[dst] = val
                 fields += 1
                 touched = True

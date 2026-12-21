@@ -1,4 +1,4 @@
-﻿'=========================================================================
+﻿﻿'=========================================================================
 ' ส่งตัวเลขขนถ่ายล่าสุดขึ้นเว็บตารางเรือ (GitHub Pages)
 '
 ' วิธีใช้: เรียก PublishActualVolume จากท้าย CreateUnloadingOperationsEmail
@@ -137,7 +137,10 @@ Private Function BuildFigures() As String
         s = s & NumField("rd", ws.Cells(r, "EW").Value)    ' Ramp Down - Disconnect
         s = s & TxtField("sv", ws.Cells(r, "FS").Value)    ' Surveyor
         s = s & TxtField("ag", ws.Cells(r, "FT").Value)    ' Agent
-        s = s & TxtField("pob", IsoStr(ws.Cells(r, "AN").Value))   ' POB
+        ' POB - ส่งเฉพาะตอนมีค่า ไม่สั่งล้าง เพราะ ETA บนเว็บมีค่าจาก Work plan อยู่
+        Dim pobs As String
+        pobs = IsoStr(ws.Cells(r, "AN").Value)
+        If Len(pobs) > 0 Then s = s & ",""pob"":""" & pobs & """"
         parts(k) = s & "}"
     Next k
 
@@ -168,12 +171,26 @@ Private Function CargoNo(ByVal s As String) As Long
 End Function
 
 Private Function NumField(ByVal key As String, ByVal v As Variant) As String
-    If Not IsNumeric(v) Then Exit Function          ' ว่าง / #N/A -> ไม่ส่งฟิลด์นี้
-    Dim d As Double
-    d = CDbl(v)
-    If d <= 0 Then Exit Function
+    ' ค่า error (#N/A ฯลฯ) = CO Card ยังบอกไม่ได้ ไม่ส่งฟิลด์นี้ เว็บคงค่าเดิมไว้
+    If IsError(v) Then Exit Function
+
+    ' ว่าง / 0 = ช่องนั้นว่างจริง ส่ง null ไปสั่งให้เว็บล้างค่าเดิมทิ้ง
+    Dim isBlank As Boolean
+    If IsEmpty(v) Or IsNull(v) Then
+        isBlank = True
+    ElseIf Not IsNumeric(v) Then
+        If Len(Trim$(CStr(v))) > 0 Then Exit Function   ' ข้อความอื่น = บอกไม่ได้
+        isBlank = True
+    ElseIf CDbl(v) <= 0 Then
+        isBlank = True
+    End If
+    If isBlank Then
+        NumField = ",""" & key & """:null"
+        Exit Function
+    End If
+
     Dim t As String
-    t = Format$(Round(d, 3), "0.###")
+    t = Format$(Round(CDbl(v), 3), "0.###")
     t = Replace(t, ",", ".")                        ' กันเครื่องที่ใช้ , เป็นจุดทศนิยม
     ' Format$ ใส่จุดทิ้งท้ายให้จำนวนเต็ม 30 -> "30." ซึ่งทำให้ JSON พังทั้งก้อน
     Do While Right$(t, 1) = "."
@@ -184,10 +201,17 @@ Private Function NumField(ByVal key As String, ByVal v As Variant) As String
 End Function
 
 Private Function TxtField(ByVal key As String, ByVal v As Variant) As String
+    If IsError(v) Then Exit Function                ' บอกไม่ได้ อย่าแตะค่าเดิม
     Dim t As String
-    If IsError(v) Then Exit Function
-    t = Trim$(CStr(v))
-    If Len(t) = 0 Or t = "0" Then Exit Function
+    If IsEmpty(v) Or IsNull(v) Then
+        t = ""
+    Else
+        t = Trim$(CStr(v))
+    End If
+    If Len(t) = 0 Or t = "0" Then                   ' ว่างจริง สั่งล้างค่าเดิม
+        TxtField = ",""" & key & """:null"
+        Exit Function
+    End If
     If Len(t) > 60 Then t = Left$(t, 60)
     TxtField = ",""" & key & """:""" & JsonEsc(t) & """"
 End Function

@@ -48,20 +48,29 @@ def clean(rows):
         if no is None or not (CARGO_MIN <= no <= CARGO_MAX):
             raise ValueError(f"แถวที่ {i} เลข cargo ไม่ถูกต้อง: {r.get('no')!r}")
         row = {'no': no}
+        # คีย์ที่ไม่มีในก้อนที่ส่งมา = ยังบอกไม่ได้ ไม่ต้องแตะค่าเดิมบนเว็บ
+        # คีย์ที่มีแต่เป็น null/ว่าง/0 = ช่องใน CO Card ว่างจริง สั่งล้างค่าเดิม
         for k, (lo, hi) in BOUNDS.items():
-            v = r.get(k)
-            if v in (None, '', 0):
+            if k not in r:
+                continue
+            v = r[k]
+            if v is None or v == '' or v == 0:
+                row[k] = None
                 continue
             try:
                 f = float(v)
             except (TypeError, ValueError):
-                continue          # '#N/A' ฯลฯ ถือว่ายังไม่มีข้อมูล ข้ามไป
+                continue          # '#N/A' ฯลฯ ถือว่ายังบอกไม่ได้ ข้ามไป
             if not (lo <= f <= hi):
                 raise ValueError(f"cargo {no}: {k}={f} หลุดกรอบ {lo}-{hi}")
             row[k] = f
         for k in ('sv', 'ag'):
-            v = r.get(k)
-            if isinstance(v, str) and v.strip():
+            if k not in r:
+                continue
+            v = r[k]
+            if v is None or (isinstance(v, str) and not v.strip()):
+                row[k] = None
+            elif isinstance(v, str):
                 if len(v) > TEXT_MAX:
                     raise ValueError(f"cargo {no}: {k} ยาวเกิน {TEXT_MAX} ตัวอักษร")
                 row[k] = v.strip()
