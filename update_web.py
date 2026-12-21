@@ -30,15 +30,36 @@ def main(year_args):
 
     # ── 1. build ────────────────────────────────────────────────
     print()
-    print("[1/3] สร้างหน้าเว็บใหม่จากไฟล์ Excel ...")
+    print("[1/4] สร้างหน้าเว็บใหม่จากไฟล์ Excel ...")
     r = subprocess.run([sys.executable, "build_static.py", *year_args],
                        cwd=BASE_DIR)
     if r.returncode != 0:
         raise RuntimeError("สร้างหน้าเว็บไม่สำเร็จ — อ่านข้อความด้านบน")
 
-    # ── 2. commit ───────────────────────────────────────────────
+    # ── 2. ดึงงานที่ GitHub มีเพิ่ม ──────────────────────────────
+    # มาโครปิดงานใน CO Card สั่งให้ GitHub Actions commit snapshot ได้เอง
+    # ถ้าไม่จัดการก่อน push จะโดนปฏิเสธ ("fetch first") แล้วเว็บค้างอยู่ที่ของเก่า
+    # เงียบ ๆ โดยที่เครื่องนี้ commit สะสมไปเรื่อย ๆ
+    #
+    # ยึดผลที่เพิ่ง build เป็นหลักเสมอ เพราะ build อ่าน Work plan กับ CO Card
+    # สด ๆ ทั้งคู่ จึงมีข้อมูลครบกว่า snapshot ที่มาโครส่งไป reset --soft ย้าย
+    # ฐานไปที่ origin/main โดยไม่แตะไฟล์ที่ build ไว้ แล้ว commit ทับเป็นก้อนเดียว
     print()
-    print("[2/3] บันทึกการเปลี่ยนแปลง ...")
+    print("[2/4] ตรวจงานที่ GitHub มีเพิ่ม ...")
+    if git("remote", check=False).stdout.strip():
+        git("fetch", "origin", check=False)
+        behind = git("rev-list", "--count", "HEAD..origin/main",
+                     check=False).stdout.strip()
+        if behind.isdigit() and int(behind) > 0:
+            print(f"      GitHub มี {behind} commit ที่เครื่องนี้ยังไม่มี")
+            print("      (มาจากมาโครปิดงาน) — ยึดผลที่เพิ่ง build จาก Excel")
+            git("reset", "--soft", "origin/main")
+        else:
+            print("      ไม่มี — ตรงกันอยู่แล้ว")
+
+    # ── 3. commit ───────────────────────────────────────────────
+    print()
+    print("[3/4] บันทึกการเปลี่ยนแปลง ...")
     git("add", "-A")
     if git("diff", "--cached", "--quiet", check=False).returncode == 0:
         print("      ไม่มีอะไรเปลี่ยน — เว็บตรงกับ Excel อยู่แล้ว")
@@ -47,14 +68,21 @@ def main(year_args):
     print(f"      มี {len(changed)} ไฟล์เปลี่ยน")
     git("commit", "-m", f"update schedule {datetime.now():%Y-%m-%d %H:%M}")
 
-    # ── 3. push ─────────────────────────────────────────────────
+    # ── 4. push ─────────────────────────────────────────────────
     print()
-    print("[3/3] ส่งขึ้น GitHub ...")
+    print("[4/4] ส่งขึ้น GitHub ...")
     if not git("remote", check=False).stdout.strip():
         print("      ยังไม่ได้ตั้ง remote — ข้ามการ push")
         print("      ตั้งด้วย: git remote add origin <URL ของ repo>")
         return
-    git("push")
+    r = git("push", check=False)
+    if r.returncode != 0:
+        print()
+        print("!" * 56)
+        print("  ส่งขึ้น GitHub ไม่สำเร็จ - เว็บยังเป็นของเก่าอยู่")
+        print("!" * 56)
+        print((r.stderr or r.stdout).strip())
+        raise RuntimeError("push ไม่สำเร็จ")
 
     url = git("remote", "get-url", "origin", check=False).stdout.strip()
     site = ""
