@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-21T09:30:41",
+ "generated": "2026-12-22T13:11:29",
  "sources": {
-  "cocard_mtime": "21/12/2026 09:08",
+  "cocard_mtime": "22/12/2026 13:10",
   "cocard_name": "CO Card.xlsm",
-  "workplan_mtime": "21/12/2026 09:12",
+  "workplan_mtime": "22/12/2026 09:44",
   "workplan_name": "Work plan for LO.xlsm"
  },
  "version": 1,
@@ -8452,7 +8452,7 @@
     "shipper": "PTT",
     "surveyor": "Intertek",
     "t_rampdn": null,
-    "t_rampup": null,
+    "t_rampup": 4.433,
     "tua": 30.0,
     "vessel": "PUTERI KEDAH"
    },
@@ -8462,11 +8462,11 @@
     "berth": 1,
     "cargo_cust": "GLNG004-113/2026",
     "cargo_t1": "997",
-    "day": 27,
+    "day": 29,
     "density": null,
     "eta": "",
     "lm1": "TK",
-    "lm2": "CC",
+    "lm2": "EB",
     "month": 12,
     "nom": "LT",
     "plan_lay": null,
@@ -8482,7 +8482,7 @@
    {
     "act_lay": null,
     "agent": "",
-    "berth": 1,
+    "berth": 2,
     "cargo_cust": "PTT965-114/2026",
     "cargo_t1": "998",
     "day": 29,
@@ -8530,7 +8530,7 @@
    {
     "act_lay": null,
     "agent": "",
-    "berth": 1,
+    "berth": 2,
     "cargo_cust": "PTT968-2/2027",
     "cargo_t1": "1000",
     "day": 15,
@@ -8548,7 +8548,7 @@
     "t_rampdn": null,
     "t_rampup": null,
     "tua": null,
-    "vessel": "MU LAN"
+    "vessel": "CESI QINGDAO"
    },
    {
     "act_lay": null,
@@ -8576,7 +8576,7 @@
    {
     "act_lay": null,
     "agent": "",
-    "berth": 1,
+    "berth": 2,
     "cargo_cust": "PTT970-4/2027",
     "cargo_t1": "1002",
     "day": 26,
@@ -8622,7 +8622,7 @@
    {
     "act_lay": null,
     "agent": "",
-    "berth": 1,
+    "berth": 2,
     "cargo_cust": "PTT972-6/2027",
     "cargo_t1": "1004",
     "day": 30,
