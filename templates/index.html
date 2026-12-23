@@ -602,7 +602,8 @@
         {% else %}
           {% set dvs = vbd.get(day, []) %}
           <div class="cell {% if c % 2 == 0 %}alt{% endif %} {% if c == 0 %}sun{% endif %}
-                      {% if day == today.day and month == today.month and year == today.year %}today{% endif %}">
+                      {% if day == today.day and month == today.month and year == today.year %}today{% endif %}"
+               data-day="{{ day }}">
             <div class="num">{{ day }}{% if holidays.get(day) %}<span class="holi" title="วันหยุดบริษัท — {{ holidays[day] }}">🏝️</span>{% endif %}</div>
             {% if dvs %}
               <div class="ships {% if dvs|length == 2 %}two{% elif dvs|length > 2 %}many{% endif %}">
@@ -949,6 +950,32 @@
 <script>
   // รีเฟรชอัตโนมัติทุก 5 นาที เพื่อให้ตารางอัปเดตตามไฟล์ Excel ล่าสุดเสมอ
   setTimeout(() => location.reload(), 5 * 60 * 1000);
+</script>
+
+<script>
+  /* เลื่อนกรอบ "วันนี้" ตามวันที่จริงของเครื่องที่เปิดดู
+
+     หน้านี้เป็น HTML นิ่งที่ build ไว้ล่วงหน้า คลาส .today จึงถูกฝังไว้
+     ตั้งแต่ตอน build ถ้าไม่มีเรือเข้าสองสามวันก็ไม่มีใครสั่ง build ใหม่
+     กรอบจะค้างอยู่ที่วันเก่า ตรงนี้เลยให้เบราว์เซอร์ย้ายกรอบเอง          */
+  (function () {
+    var PAGE_MONTH = {{ month }}, PAGE_YEAR = {{ year }};
+
+    function moveToday() {
+      var now = new Date();
+      var cells = document.querySelectorAll('.grid .cell');
+      for (var i = 0; i < cells.length; i++) cells[i].classList.remove('today');
+
+      // ดูอยู่เดือนอื่น ไม่ต้องมีกรอบ
+      if (now.getFullYear() !== PAGE_YEAR || now.getMonth() + 1 !== PAGE_MONTH) return;
+
+      var cell = document.querySelector('.grid .cell[data-day="' + now.getDate() + '"]');
+      if (cell) cell.classList.add('today');
+    }
+
+    moveToday();
+    setInterval(moveToday, 60 * 1000);   // จอที่เปิดค้างข้ามเที่ยงคืน
+  })();
 </script>
 </body>
 </html>
