@@ -14,3 +14,6 @@ _src/
 
 # สำเนาที่ใส่ token แล้ว - ห้ามขึ้น git เด็ดขาด (repo เป็น public)
 *.local.bas
+
+# มาโครของไฟล์ตาราง - มี URL SharePoint ภายในของ PTT ห้ามขึ้น repo public
+tools/PushToLO.bas
