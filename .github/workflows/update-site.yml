@@ -19,6 +19,10 @@ on:
         description: 'ตัวเลขจาก CO Card เป็น JSON (เว้นว่าง = build ใหม่เฉย ๆ)'
         required: false
         default: ''
+      plan:
+        description: 'ชั้นแผนจาก Work plan เป็น JSON (เว้นว่าง = ไม่แตะ)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -40,6 +44,28 @@ jobs:
 
       - name: ติดตั้ง dependency
         run: pip install -r requirements.txt
+
+      - name: แปะชั้นแผนจาก Work plan ลง snapshot
+        if: inputs.plan != ''
+        env:
+          PLAN: ${{ inputs.plan }}
+        run: |
+          set -euo pipefail
+          # ส่งผ่าน env ไม่ใช่ command line กันอักขระพิเศษทำ shell เพี้ยน
+          printf '%s' "$PLAN" > /tmp/plan.json
+          echo "ได้รับ $(wc -c < /tmp/plan.json) ไบต์"
+          # exit 1 = ตารางเหมือนเดิม ไม่ใช่ error  |  exit 2 = ข้อมูลใช้ไม่ได้
+          set +e
+          python tools/apply_plan.py --file /tmp/plan.json
+          rc=$?
+          set -e
+          if [ "$rc" = "2" ]; then
+            echo "::error::ตารางที่ส่งมาไม่ผ่านการตรวจ — ไม่แตะเว็บ"
+            exit 1
+          fi
+          if [ "$rc" = "1" ]; then
+            echo "::notice::ตารางเหมือนเดิม ไม่มีอะไรต้องอัปเดต"
+          fi
 
       - name: แปะตัวเลขจาก CO Card ลง snapshot
         if: inputs.cocard != ''
@@ -78,6 +104,7 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs data
-          git commit -m "update actual volume $(TZ=Asia/Bangkok date '+%Y-%m-%d %H:%M')"
+          if [ -n "${{ inputs.plan }}" ]; then what="schedule"; else what="actual volume"; fi
+          git commit -m "update $what $(TZ=Asia/Bangkok date '+%Y-%m-%d %H:%M')"
           git push
           echo "อัปเดตเว็บแล้ว"
