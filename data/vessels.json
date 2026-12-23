@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T13:11:29",
+ "generated": "2026-12-23T01:50:24",
  "sources": {
   "cocard_mtime": "22/12/2026 13:10",
   "cocard_name": "CO Card.xlsm",
@@ -8434,7 +8434,7 @@
     "vessel": "AL GATTARA"
    },
    {
-    "act_lay": null,
+    "act_lay": 21.9,
     "agent": "LBH",
     "berth": 2,
     "cargo_cust": "PTT964-112/2026",
@@ -8448,10 +8448,10 @@
     "nom": "LT",
     "plan_lay": 24.5,
     "qty": 167700.0,
-    "qty_actual": null,
+    "qty_actual": 168493.216,
     "shipper": "PTT",
     "surveyor": "Intertek",
-    "t_rampdn": null,
+    "t_rampdn": 2.133,
     "t_rampup": 4.433,
     "tua": 30.0,
     "vessel": "PUTERI KEDAH"
