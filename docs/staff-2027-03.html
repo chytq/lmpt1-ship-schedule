@@ -10,18 +10,30 @@
 <style>
   :root {
     --red: #C81E1E; --navy: #1A2340; --gray: #b4b4b4;
+    /* ── โทนสีกลาง ใช้ซ้ำทั้งหน้า แก้ที่เดียวเปลี่ยนทั้งเว็บ ── */
+    --ink:  #151A24;   /* ตัวอักษรหลัก */
+    --ink2: #5B6476;   /* ตัวอักษรรอง */
+    --ink3: #949CAC;   /* คำอธิบาย/หน่วย */
+    --line:  #E6E9EF;  /* เส้นขอบ */
+    --line2: #F1F3F7;  /* เส้นคั่นในตาราง */
+    --bg: #F6F7F9; --card: #fff;
+    --red-soft: #FDF0F0; --navy-soft: #EEF1F8;
+    --r-sm: 8px; --r-md: 12px;
+    --sh:    0 1px 2px rgba(16,24,40,.05);
+    --sh-md: 0 4px 12px rgba(16,24,40,.08);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: var(--font-ui);
-    background: #F0F2F5; color: #222;
+    background: var(--bg); color: var(--ink);
+    -webkit-font-smoothing: antialiased;
   }
   header.topbar {
     background: var(--navy); color: #fff;
-    padding: 10px 24px; display: flex; align-items: center; gap: 12px;
+    padding: 12px 24px; display: flex; align-items: center; gap: 10px;
     flex-wrap: wrap;
   }
-  header.topbar h1 { font-size: 1.15rem; font-weight: 600; }
+  header.topbar h1 { font-size: 1.05rem; font-weight: 600; letter-spacing: .2px; }
 
   /* ── ประตูรหัสผ่าน (เฉพาะหน้า Calendar for Staff) ── */
   #gate {
@@ -54,22 +66,32 @@
   }
   header.topbar .src { margin-left: auto; font-size: .8rem; opacity: .85; }
   header.topbar .dashlink {
-    color: #fff; background: rgba(255,255,255,.14); text-decoration: none;
-    font-size: .82rem; font-weight: 600; padding: 5px 12px; border-radius: 14px;
+    color: #fff; background: rgba(255,255,255,.10); text-decoration: none;
+    font-size: .8rem; font-weight: 500; padding: 5px 13px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.15);
+    transition: background .15s, border-color .15s;
   }
-  header.topbar .dashlink:hover { background: rgba(255,255,255,.26); }
+  header.topbar .dashlink:hover {
+    background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.32);
+  }
   .wrap { max-width: 1500px; margin: 0 auto; padding: 16px 24px 40px; }
 
   /* ── controls: เฉพาะ month/year dropdown ── */
   .controls {
-    background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+    box-shadow: var(--sh);
     padding: 10px 14px; margin-bottom: 14px;
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
   }
   .controls > *:not(form) { display: none !important; }
   .controls form { display: flex !important; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .controls form label { font-size: .85rem; color: #555; }
-  .controls form select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: .9rem; background: #fff; cursor: pointer; }
+  .controls form label { font-size: .85rem; color: var(--ink2); }
+  .controls form select {
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-sm);
+    font-size: .9rem; background: var(--card); color: var(--ink);
+    font-weight: 500; cursor: pointer; transition: border-color .15s;
+  }
+  .controls form select:hover { border-color: #CBD2DE; }
   .controls label:has(input[type=text]),
   .controls input[type=text] { display: none !important; }
   .upload-form { display: none !important; }
@@ -77,9 +99,10 @@
   /* ปุ่มเลื่อนเดือน ก่อน/ถัดไป */
   .navbtn {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; padding: 0; flex: none;
-    border: 1px solid #ccc; border-radius: 6px; background: #fff;
-    color: var(--navy); cursor: pointer;
+    width: 34px; height: 34px; padding: 0; flex: none;
+    border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card);
+    color: var(--ink2); cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
   }
   .navbtn:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); color: #fff; }
   .navbtn:disabled { opacity: .3; cursor: default; }
@@ -107,12 +130,16 @@
   .sumrow {
     display: grid;
     grid-template-columns: 160px 105px 105px 105px 1fr;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r-md); box-shadow: var(--sh);
+    overflow: hidden; align-items: stretch;
   }
   /* หน้าสาธารณะมีแค่ป้ายกับยอดรวม ไม่ต้องกันที่ให้ LT/Spot/chips */
-  .pubview .sumrow {
-    grid-template-columns: 160px 1fr;
-    background: #fff; border: 1px solid #dcdfe6; border-radius: 10px;
-    overflow: hidden; align-items: stretch;
+  .pubview .summary { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pubview .sumrow + .sumrow { margin-top: 0; }
+  .pubview .sumrow { grid-template-columns: 148px auto; }
+  .pubview .sr-stat {
+    align-items: flex-start; text-align: left; padding: 8px 16px; border-right: 0;
   }
   .sumrow + .sumrow { margin-top: 8px; }
   .sr-label {
@@ -121,15 +148,15 @@
   }
   .sumrow.month .sr-label { background: var(--red); }
   .sumrow.ytd   .sr-label { background: var(--navy); }
-  .sr-label .t1 { font-weight: 700; font-size: .95rem; }
-  .sr-label .t2 { font-size: .72rem; opacity: .85; letter-spacing: 1.5px; text-transform: uppercase; }
+  .sr-label .t1 { font-weight: 600; font-size: .92rem; letter-spacing: .2px; }
+  .sr-label .t2 { font-size: .68rem; opacity: .8; letter-spacing: 1.4px; text-transform: uppercase; }
   .sr-stat {
     display: flex; flex-direction: column; justify-content: center;
     text-align: center; padding: 8px 4px;
-    border-right: 1px solid #eceff4;
+    border-right: 1px solid var(--line2);
   }
-  .sr-stat .n { font-size: 1.7rem; font-weight: 700; line-height: 1.15; }
-  .sr-stat .l { font-size: .74rem; color: #666; }
+  .sr-stat .n { font-size: 1.7rem; font-weight: 700; line-height: 1.15; letter-spacing: -.5px; }
+  .sr-stat .l { font-size: .72rem; color: var(--ink3); letter-spacing: .2px; }
   .c-navy  { color: var(--navy); }
   .c-green { color: #1a6b1a; }
   .c-red   { color: var(--red); }
@@ -139,34 +166,36 @@
   }
   .chip {
     display: flex; align-items: center; gap: 7px;
-    background: #f4f6fa; border: 1px solid #dde3ee; border-radius: 20px;
+    background: var(--navy-soft); border: 1px solid var(--line); border-radius: 999px;
     padding: 4px 12px 4px 8px;
   }
   .chip img { height: 20px; max-width: 52px; object-fit: contain; }
-  .chip .sname  { font-weight: 700; font-size: .85rem; color: var(--navy); }
+  .chip .sname  { font-weight: 600; font-size: .85rem; color: var(--navy); }
   .chip .scount { font-size: .8rem; color: var(--red); font-weight: 700; }
 
   /* ── detail table ── */
   .detail { margin-top: 22px; }
-  .detail h2 { font-size: 1.05rem; color: var(--navy); margin-bottom: 8px; }
+  .detail h2 { font-size: 1.02rem; color: var(--ink); margin-bottom: 9px; font-weight: 600; letter-spacing: -.2px; }
   .table-wrap {
-    overflow-x: auto; background: #fff;
-    border: 1px solid #dcdfe6; border-radius: 8px;
+    overflow-x: auto; background: var(--card);
+    border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh);
   }
   .detail table { border-collapse: collapse; width: 100%; font-size: .85rem; }
   .detail th {
-    background: var(--navy); color: #fff; text-align: left;
-    padding: 8px 12px; font-size: .8rem; white-space: nowrap;
+    background: #F7F8FB; color: var(--ink2); text-align: left;
+    padding: 10px 12px; font-size: .71rem; white-space: nowrap;
+    font-weight: 600; letter-spacing: .6px; text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
   }
   .detail th.r, .detail td.r { text-align: right; }
-  .detail td { padding: 7px 12px; border-top: 1px solid #eceff4; white-space: nowrap; }
-  .detail tr:nth-child(even) td { background: #f7f8fb; }
+  .detail td { padding: 9px 12px; border-top: 1px solid var(--line2); white-space: nowrap; }
+  .detail tr:nth-child(even) td { background: #FAFBFC; }
   .detail td.b { font-weight: 700; }
   .detail td.actual { color: #146c14; font-weight: 700; }   /* Actual = เขียวเข้ม */
   .tlogo { height: 16px; max-width: 44px; object-fit: contain; vertical-align: -3px; margin-right: 4px; }
   .tag {
-    display: inline-block; padding: 1px 10px; border-radius: 12px;
-    font-size: .75rem; font-weight: 700; color: #fff;
+    display: inline-block; padding: 2px 10px; border-radius: 999px;
+    font-size: .73rem; font-weight: 600; color: #fff;
   }
   .tag-lt   { background: #1a6b1a; }
   .tag-spot { background: var(--red); }
@@ -174,35 +203,49 @@
 
   /* ── calendar header ── */
   .cal-head {
-    display: flex; align-items: baseline; margin: 6px 2px 10px;
+    display: flex; align-items: baseline; margin: 22px 4px 12px;
   }
-  .cal-head .m { font-size: 2.6rem; font-weight: 700; color: var(--red); letter-spacing: 1px; }
+  .cal-head .m { font-size: 2.5rem; font-weight: 700; color: var(--ink); letter-spacing: -1.2px; }
   .cal-head .y { margin-left: auto; text-align: right; }
-  .cal-head .y .yr { font-size: 1.9rem; font-weight: 700; color: var(--red); }
-  .cal-head .y .cap { font-size: .95rem; color: #444; letter-spacing: 4px; }
+  .cal-head .y .yr { font-size: 1.7rem; font-weight: 700; color: var(--red); letter-spacing: -.6px; }
+  .cal-head .y .cap { font-size: .7rem; color: var(--ink3); letter-spacing: 3px; font-weight: 500; }
 
   /* ── grid ── */
   .swipe-hint { display: none; }
   .grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .grid {
-    display: grid; grid-template-columns: repeat(7, 1fr);
-    border: 1px solid var(--gray); background: var(--gray); gap: 1px;
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
   }
+  /* หัวคอลัมน์วัน: ป้ายอ่อน ๆ แทนแถบดำ อ่านง่ายกว่าและไม่ดึงสายตาไปจากเรือ */
   .wd {
-    background: #373737; color: #fff; text-align: center;
-    font-weight: 700; font-size: .85rem; padding: 10px 0;
+    background: var(--navy-soft); color: var(--ink2); text-align: center;
+    font-weight: 600; font-size: .72rem; padding: 9px 0;
+    border-radius: var(--r-sm); letter-spacing: 1px;
   }
-  .wd.sun { background: #5a1414; }
+  .wd.sun { background: var(--red-soft); color: var(--red); }
   .cell {
-    background: #fff; min-height: 128px; padding: 4px 4px 6px; position: relative;
+    background: var(--card); min-height: 128px; padding: 6px 5px 8px; position: relative;
+    border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh);
+    transition: box-shadow .15s, border-color .15s;
   }
-  .cell.alt   { background: #F0F0F0; }
-  .cell.blank { background: #9e9e9e; }
-  .cell.today { outline: 3px solid #f0a500; outline-offset: -3px; }
-  .cell .num  { font-weight: 700; font-size: .95rem; }
+  .cell:hover { box-shadow: var(--sh-md); border-color: #D6DBE4; }
+  /* เดิมสลับสีเทาเว้นคอลัมน์ ตอนนี้ขาวหมด ช่องไฟทำหน้าที่แบ่งคอลัมน์แทน */
+  .cell.alt   { background: var(--card); }
+  .cell.blank { background: transparent; border-color: transparent; box-shadow: none; }
+  .cell.blank:hover { box-shadow: none; border-color: transparent; }
+  /* วันนี้: กรอบแดงบาง ๆ + เรืองรอบนอก แทน outline ส้มหนา 3px */
+  .cell.today {
+    background: #FFFCFC; border-color: var(--red);
+    box-shadow: 0 0 0 3px var(--red-soft);
+  }
+  .cell .num  { font-weight: 600; font-size: .9rem; color: var(--ink2); }
   .cell.sun .num { color: var(--red); }
+  .cell.today .num { color: var(--red); font-weight: 700; }
   /* 🏝️ = วันหยุดตามประเพณีของบริษัท */
-  .holi { font-size: .82rem; margin-left: 3px; cursor: help; vertical-align: 1px; }
+  .holi {
+    font-size: .72rem; margin-left: 4px; cursor: help; vertical-align: 1px;
+    background: #E9F6EE; border-radius: 999px; padding: 1px 5px;
+  }
 
   .ships { display: flex; justify-content: center; gap: 2px; margin-top: 6px; flex-wrap: wrap; }
   .ship-item { text-align: center; width: 100%; }
@@ -240,7 +283,7 @@
   }
   .cargo .c-t1 {
     font-size: .68rem; font-weight: 700; color: var(--navy);
-    background: #e8ecf5; border-radius: 8px; padding: 0 7px;
+    background: var(--navy-soft); border-radius: 999px; padding: 1px 8px;
   }
   .cargo .c-cust { font-size: .62rem; color: #7a7f8a; letter-spacing: -.2px; }
   .vname { font-size: .72rem; font-weight: 700; line-height: 1.15; word-break: break-word; }
@@ -250,27 +293,30 @@
 
   /* ── ค้นหาเรือรายลำ ── */
   .vsearch { margin-top: 26px; }
-  .vsearch h2 { font-size: 1.05rem; color: var(--navy); margin-bottom: 4px; }
-  .vs-hint { font-size: .82rem; color: #888; margin-bottom: 10px; }
+  .vsearch h2 { font-size: 1.02rem; color: var(--ink); margin-bottom: 4px; font-weight: 600; letter-spacing: -.2px; }
+  .vs-hint { font-size: .82rem; color: var(--ink3); margin-bottom: 10px; }
   .vs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .vs-bar input {
-    flex: 1 1 320px; max-width: 420px; padding: 9px 12px; font-size: .95rem;
-    border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222;
+    flex: 1 1 320px; max-width: 420px; padding: 10px 13px; font-size: .95rem;
+    border: 1px solid var(--line); border-radius: var(--r-sm);
+    background: var(--card); color: var(--ink);
   }
   .vs-bar input:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
   .vs-bar button {
-    padding: 9px 16px; border: 0; border-radius: 6px; cursor: pointer;
-    background: #e4e7ee; color: #444; font-size: .88rem; font-weight: 600;
+    padding: 10px 17px; border: 1px solid var(--line); border-radius: var(--r-sm);
+    cursor: pointer; background: var(--card); color: var(--ink2);
+    font-size: .88rem; font-weight: 600; transition: background .15s;
   }
-  .vs-bar button:hover { background: #d6dae4; }
+  .vs-bar button:hover { background: #F0F2F6; }
   .vs-sum {
-    background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
+    box-shadow: var(--sh);
     padding: 12px 16px; margin-bottom: 10px; font-size: .9rem;
   }
   .vs-sum b { color: var(--navy); font-size: 1.05rem; }
   .vs-sum .pill {
-    display: inline-block; background: #f0f2f7; border-radius: 12px;
-    padding: 2px 10px; margin-left: 6px; font-size: .8rem; color: #555;
+    display: inline-block; background: var(--navy-soft); border-radius: 999px;
+    padding: 2px 10px; margin-left: 6px; font-size: .8rem; color: var(--ink2);
   }
   .vs-msg { color: #888; font-size: .9rem; padding: 8px 0; }
   .vs-out .table-wrap { margin-top: 0; }
@@ -285,12 +331,14 @@
   .upd .v { color: var(--navy); font-weight: 700; }
   /* คำอธิบายสัญลักษณ์เรือ — อยู่ใต้ปฏิทินทันที */
   .legend {
-    display: flex; gap: 26px; justify-content: flex-end;
-    margin: 10px 2px 0; padding-top: 10px; border-top: 1px solid #e3e6ec;
+    display: flex; gap: 24px; justify-content: flex-end; align-items: center;
+    width: fit-content; margin: 14px 2px 0 auto; padding: 9px 16px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r-md); box-shadow: var(--sh);
   }
   .legend .item { display: flex; align-items: center; gap: 10px; }
   .legend img { width: 90px; }
-  .legend span { color: var(--navy); font-weight: 700; font-size: .9rem; }
+  .legend span { color: var(--ink2); font-weight: 600; font-size: .82rem; }
   .legend .holi-key { gap: 6px; }
   .legend .holi-key span:first-child { font-size: 1.1rem; }
   .skipped { font-size: .8rem; color: #a66; margin-top: 8px; }
@@ -304,6 +352,14 @@
 
     /* แถบสรุป: ป้ายเต็มแถว ตัวเลข 3 ช่อง chip ลงมาข้างล่าง */
     .sumrow { grid-template-columns: repeat(3, 1fr); }
+    /* หน้าสาธารณะมีตัวเลขเดียว ไม่ต้องให้ป้ายกินเต็มแถวเหมือนหน้า staff
+       ไม่งั้นแถบสรุปสูงจนดันปฏิทินตกจอ */
+    .pubview .summary { display: block; }
+    .pubview .sumrow { grid-template-columns: 132px 1fr; }
+    .pubview .sumrow + .sumrow { margin-top: 8px; }
+    .pubview .sr-label { grid-column: auto; flex-direction: column; padding: 8px 12px; }
+    .pubview .sr-stat { align-items: center; text-align: center; padding: 6px 8px; }
+    .pubview .sr-stat { align-items: center; text-align: center; }
     .sr-label {
       grid-column: 1 / -1; flex-direction: row; gap: 10px;
       align-items: baseline; padding: 8px 12px;
@@ -316,9 +372,11 @@
        ช่องเหลือ ~50px ต่อวัน จึงต้องย่อทุกอย่างและให้ชื่อเรือตัดบรรทัดได้ */
     .swipe-hint { display: none; }
     .grid-wrap { overflow: visible; margin: 0 -6px; }
-    .grid { min-width: 0; }
-    .wd { font-size: .62rem; padding: 6px 0; letter-spacing: -.2px; }
-    .cell { min-height: 96px; padding: 2px 1px 3px; }
+    .grid { min-width: 0; gap: 3px; }
+    .wd { font-size: .58rem; padding: 6px 0; letter-spacing: .2px; border-radius: 6px; }
+    .cell { min-height: 96px; padding: 3px 2px 4px; border-radius: 7px; }
+    .cell.today { box-shadow: 0 0 0 2px var(--red-soft); }
+    .holi { padding: 0 3px; margin-left: 2px; font-size: .62rem; }
     .cell .num { font-size: .66rem; }
     .cal-head .m  { font-size: 1.7rem; }
     .cal-head .y .yr { font-size: 1.3rem; }
@@ -360,7 +418,7 @@
     .detail table, .detail tbody, .detail tr, .detail td { display: block; width: 100%; }
     .detail thead { display: none; }
     .detail tr {
-      background: #fff; border: 1px solid #dcdfe6; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
       padding: 4px 12px 8px; margin-bottom: 10px;
     }
     .detail tr:nth-child(even) td { background: transparent; }
@@ -379,7 +437,7 @@
     .detail td.b::before { color: #aaa; }
 
     .foot { gap: 12px; }
-    .legend { justify-content: center; gap: 22px; margin-top: 8px; padding-top: 8px; }
+    .legend { width: auto; justify-content: center; gap: 18px; margin: 10px 0 0; padding: 8px 10px; }
     .legend img { width: 60px; }
     .legend span { font-size: .82rem; }
   }
